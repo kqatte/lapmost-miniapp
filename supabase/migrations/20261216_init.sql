@@ -32,3 +32,8 @@ alter table public.favorites enable row level security;
 -- Service-role key используется ТОЛЬКО серверной функцией после проверки Telegram.
 revoke all on public.records from anon, authenticated;
 revoke all on public.favorites from anon, authenticated;
+
+-- Service role is server-only and bypasses RLS, but needs SQL table privileges.
+-- Keep anon/authenticated without direct table access.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.records, public.favorites to service_role;
