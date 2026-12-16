@@ -82,11 +82,34 @@
   }
   function render(){window.__lapmostReady = true;setBanner();navRender();if(ui.screen==="wizard"){renderWizard();return;}if(ui.screen==="detail"){renderDetail();return;}if(ui.screen==="help"){renderHelp();return;}if(ui.tab==="home")renderHome();else if(ui.tab==="catalog")renderCatalog();else if(ui.tab==="favorites")renderFavorites();else if(ui.tab==="responses")renderResponses();else renderProfile();}
   function renderHome(){
-    app.innerHTML='<section class="card dark hero"><p class="eyebrow">социальный сервис</p><h1 class="display">У каждого питомца должен быть дом.</h1><p class="lead">Когда обстоятельства меняются, забота остается.</p></section>'+
-    '<section class="card pink action-card"><div><p class="eyebrow">Отдающая сторона</p><h2 class="section-title">Найти решение для питомца</h2><p class="muted">Временный уход или новый дом</p></div><button class="round-arrow" aria-label="Создать анкету" data-action="new-pet">↗</button></section>'+
-    '<section class="card action-card"><div><p class="eyebrow">Принимающая сторона</p><h2 class="section-title">Найти питомца</h2><p class="muted">Стать для кого-то новым домом</p></div><button class="round-arrow" aria-label="Открыть каталог" data-action="tab" data-tab="catalog">↗</button></section>'+
-    '<h2 class="section-title">Как работает ЛапМост?</h2><section class="card"><div class="steps"><div class="step-line"><div class="step-num">1</div><div>Заполняется анкета питомца или кандидата</div></div><div class="step-line"><div class="step-num">2</div><div>Информация проходит проверку и участники знакомятся</div></div><div class="step-line"><div class="step-num">3</div><div>Питомец безопасно переходит из дома в дом</div></div></div></section>'+
-    '<section class="card"><h2 class="section-title">Нужна срочная помощь?</h2><p>Если питомец остался без ухода, сначала обеспечьте ему безопасное место, воду и корм.</p>'+button("help","Что делать дальше","secondary")+'</section>';
+    const available=db.catalog.filter(r=>r.status==="published").length;
+    app.innerHTML=
+      '<section class="landing-hero">'+
+        '<p class="eyebrow hero-label">ЛапМост · из дома в дом</p>'+
+        '<h1 class="hero-heading">Мост между питомцем <span>и новым домом</span></h1>'+
+        '<p class="hero-description">Помогаем найти новый дом или временную передержку — бережно, с проверкой каждой анкеты.</p>'+
+        '<div class="hero-actions">'+
+          button("new-pet","Передать питомца","hero-primary")+
+          button("tab","Найти питомца","hero-ghost",'data-tab="catalog"')+
+        '</div>'+
+        '<div class="hero-facts"><span>Проверка анкет</span><span>Заботливое знакомство</span></div>'+
+        '<img class="hero-cat-art" src="./assets/hero-cat.svg" alt="Черная кошка выглядывает из зеленого блока">'+
+      '</section>'+
+      '<div class="home-section-heading"><p class="eyebrow">Навстречу друг другу</p><h2 class="home-heading">С чего <em>начнем?</em></h2></div>'+
+      '<section class="home-choice choice-pink">'+
+        '<div class="choice-copy"><p class="choice-kicker">01 / Отдающая сторона</p><h3>Найти решение для питомца</h3><p>Новый дом или временный уход, если обстоятельства изменились.</p></div>'+
+        '<button class="choice-arrow" type="button" aria-label="Создать карточку питомца" data-action="new-pet">↗</button>'+
+      '</section>'+
+      '<section class="home-choice choice-light">'+
+        '<div class="choice-copy"><p class="choice-kicker">02 / Принимающая сторона</p><h3>Подарить питомцу дом</h3><p>Познакомиться с теми, кто ищет заботливого человека.</p></div>'+
+        '<button class="choice-arrow" type="button" aria-label="Открыть каталог" data-action="tab" data-tab="catalog">↗</button>'+
+      '</section>'+
+      '<div class="home-section-heading"><p class="eyebrow">Просто и внимательно</p><h2 class="home-heading">Как это <em>работает</em></h2></div>'+
+      '<section class="home-process"><div class="process-item"><span class="process-number">01</span><div><h3>Расскажите о питомце</h3><p>Создайте анкету и поделитесь важными деталями.</p></div></div>'+
+      '<div class="process-item"><span class="process-number">02</span><div><h3>Пройдите модерацию</h3><p>Мы проверим карточку перед публикацией.</p></div></div>'+
+      '<div class="process-item"><span class="process-number">03</span><div><h3>Познакомьтесь</h3><p>Изучите отклики и выберите подходящее решение.</p></div></div></section>'+
+      (available?'<section class="home-catalog-cta"><div><p class="eyebrow">Новые знакомства</p><h2>Сейчас ищут дом</h2><p>В каталоге уже есть питомцы, которые ждут заботы.</p></div>'+button("tab","Смотреть каталог","dark",'data-tab="catalog"')+'</section>':'')+
+      '<section class="home-help"><div><p class="eyebrow">Нужна срочная помощь?</p><p>Если животное осталось без ухода, сначала обеспечьте ему безопасное место, воду и корм.</p></div>'+button("help","Что делать","secondary")+'</section>';
   }
   function renderHelp(){app.innerHTML='<p class="eyebrow">Важно</p><h1 class="page-title">Если помощь нужна срочно</h1><section class="card"><div class="steps"><div class="step-line"><span class="step-num">1</span><div>Обеспечьте питомцу безопасное место, воду и корм. Если животное ранено — обратитесь к ветеринару.</div></div><div class="step-line"><span class="step-num">2</span><div>Уточните, кто является владельцем или законным представителем. Не передавайте чужое животное без подтверждения полномочий.</div></div><div class="step-line"><span class="step-num">3</span><div>Свяжитесь с родственниками владельца, местными волонтерами или профильными организациями. При необходимости запросите временную передержку.</div></div><div class="step-line"><span class="step-num">4</span><div>Подготовьте сведения о привычках, здоровье и уходе, а затем начните оформление заявки.</div></div></div></section>'+button("new-pet","Заполнить анкету")+'<p class="note">ЛапМост не является экстренной службой и не может гарантировать немедленную передержку.</p>';}
   function renderCatalog(){

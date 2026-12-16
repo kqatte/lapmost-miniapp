@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Черная кошка выглядывает снизу" viewBox="0 0 600 268">
+        <polygon points="118,178 148,18 268,118" fill="#0A1612"/>
+        <polygon points="482,178 452,18 332,118" fill="#0A1612"/>
+        <polygon points="150,150 160,62 232,124" fill="#20302A"/>
+        <polygon points="450,150 440,62 368,124" fill="#20302A"/>
+        <ellipse cx="300" cy="320" rx="236" ry="222" fill="#0A1612"/>
+        <ellipse cx="220" cy="210" rx="46" ry="40" fill="#D8C24A"/>
+        <ellipse cx="380" cy="210" rx="46" ry="40" fill="#D8C24A"/>
+        <ellipse cx="220" cy="213" rx="10" ry="31" fill="#050907"/>
+        <ellipse cx="380" cy="213" rx="10" ry="31" fill="#050907"/>
+        <circle cx="234" cy="196" r="7" fill="#FFFFFF"/>
+        <circle cx="394" cy="196" r="7" fill="#FFFFFF"/>
+        <path d="M286 258 L314 258 L300 268 Z" fill="#C98A9A"/>
+        <path d="M250 252 L96 236 M250 260 L92 262 M350 252 L504 236 M350 260 L508 262" stroke="rgba(244,239,228,0.35)" stroke-width="1.5" fill="none"/>
+      </svg>
