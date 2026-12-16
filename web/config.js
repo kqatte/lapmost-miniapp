@@ -1,4 +1,4 @@
-// Заполняются только публичные настройки (URL проекта). Секреты сюда НЕ добавлять.
+// Публичный адрес Supabase. Ключи и токены никогда не размещать в GitHub.
 window.LAPMOST_CONFIG = {
-  SUPABASE_URL: ""
+  SUPABASE_URL: "https://cbdjyhejfgpznhlywkkc.supabase.co"
 };
