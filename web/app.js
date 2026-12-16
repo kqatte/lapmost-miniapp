@@ -129,8 +129,8 @@
     const q=ui.filter.toLowerCase().trim();if(q)rows=rows.filter(r=>[r.data.name,r.data.city,r.data.breed,r.data.character].join(" ").toLowerCase().includes(q));
     if(ui.species!=="Все")rows=rows.filter(r=>r.data.species===ui.species);
     app.innerHTML=backLink("На главную")+'<p class="eyebrow">Принимающая сторона</p><h1 class="page-title">Найти питомца</h1>'+
-      '<label class="field"><span class="field-title">Поиск</span><input id="catalog-search" class="control" placeholder="Кличка, город, особенность" value="'+h(ui.filter)+'"></label>'+
-      '<div class="filter-row"><button class="btn '+(ui.species==="Все"?"dark":"secondary")+'" data-action="species" data-value="Все">Все</button><select class="control" id="species-filter"><option value="Все">Все виды</option>'+["Кошка","Собака","Другое"].map(v=>'<option value="'+v+'" '+(ui.species===v?"selected":"")+'>'+v+'</option>').join("")+'</select></div>'+
+      '<div class="catalog-search"><label class="field"><span class="field-title">Поиск по питомцам</span><input id="catalog-search" class="control" type="search" enterkeyhint="search" autocomplete="off" placeholder="Кличка, город, особенности" value="'+h(ui.searchInput)+'"></label><button type="button" class="btn dark search-submit" data-action="search-submit">'+icon("search")+'<span>Найти</span></button></div>'+
+      '<div class="filter-row"><button class="btn secondary" data-action="search-reset">Сбросить фильтры</button><select class="control" aria-label="Вид питомца" id="species-filter"><option value="Все">Все виды</option>'+["Кошка","Собака","Другое"].map(v=>'<option value="'+v+'" '+(ui.species===v?"selected":"")+'>'+v+'</option>').join("")+'</select></div><p class="search-count">Найдено питомцев: '+rows.length+'</p>'+
       (rows.length?'<div class="list">'+rows.map(petCard).join("")+'</div>':empty("♡","Пока нет подходящих питомцев","Попробуйте изменить фильтры или заглянуть позже."));
   }
   function renderFavorites(){const pets=db.catalog.filter(r=>db.favorites.includes(r.id));app.innerHTML=backLink("На главную")+'<p class="eyebrow">Сохраненное</p><h1 class="page-title">Избранное</h1>'+(pets.length?pets.map(petCard).join(""):empty("♡","Здесь пока пусто","Добавляйте питомцев в избранное, чтобы вернуться к ним позже."));}
@@ -292,10 +292,13 @@
       else if(action==="submit"){await submit();}
       else if(action==="change-status"){await changeStatus(el.dataset.id,el.dataset.status);}
       else if(action==="species"){ui.species=el.dataset.value;renderCatalog();}
+      else if(action==="search-submit"){const input=document.querySelector("#catalog-search");ui.searchInput=input?input.value:ui.searchInput;ui.filter=ui.searchInput;renderCatalog();}
+      else if(action==="search-reset"){ui.filter="";ui.searchInput="";ui.species="Все";renderCatalog();}
     }catch(e){notice(e.message||"Произошла ошибка.");}finally{ui.busy=false;}
   }
   document.addEventListener("click",e=>{const el=e.target.closest("[data-action]");if(el)handle(el.dataset.action,el);});
-  document.addEventListener("input",e=>{if(e.target.dataset.field)changeField(e.target);if(e.target.id==="catalog-search"){ui.filter=e.target.value;const cursor=e.target.selectionStart;renderCatalog();const input=document.querySelector("#catalog-search");input.focus();input.setSelectionRange(cursor,cursor);}});
+  document.addEventListener("input",e=>{if(e.target.dataset.field)changeField(e.target);if(e.target.id==="catalog-search"){ui.searchInput=e.target.value;}});
+  document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="catalog-search"){e.preventDefault();const btn=document.querySelector("[data-action=search-submit]");if(btn)handle("search-submit",btn);}});
   document.addEventListener("change",e=>{if(e.target.dataset.field)changeField(e.target);if(e.target.id==="species-filter"){ui.species=e.target.value;renderCatalog();}if(e.target.id==="upload")upload(e.target).catch(e=>notice(e.message));});
   window.addEventListener("unhandledrejection",e=>{notice("Ошибка соединения. Проверьте интернет и повторите действие.");console.error(e.reason);});
   reload().then(render).catch(e=>{app.innerHTML='<section class="card"><h2 class="section-title">Не удалось подключиться</h2><p>'+h(e.message)+'</p>'+button("home","Повторить попытку","secondary")+'</section>';setBanner();navRender();});
