@@ -9,12 +9,20 @@
   const nav = document.querySelector("#bottom-nav");
   const toastNode = document.querySelector("#toast");
   const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const uid = () => crypto.randomUUID();
+  const uid = () => (globalThis.crypto?.randomUUID?.() || "10000000-1000-4000-8000-".concat(Math.random().toString(16).slice(2,14).padEnd(12,"0")));
+  const clone = (x) => typeof structuredClone === "function" ? structuredClone(x) : JSON.parse(JSON.stringify(x));
   const statusLabels = {draft:"Черновик",pending:"На модерации",published:"Опубликовано",rejected:"Нужны исправления",meeting:"Знакомство",owner_confirmed:"Ожидает подтверждения",transferred:"Передан в новый дом",closed:"Закрыто"};
   const demoPet = {id:"00000000-0000-4000-8000-000000000001",kind:"pet",owner_id:"other",status:"published",data:{name:"Марта",species:"Кошка",age:"3 года",city:"Москва",mode:"Постоянный дом",character:"Спокойная, любит подоконники, ладит со взрослыми.",cats:"Не знаю",dogs:"Нет",health:"Без известных хронических заболеваний",photos:[]}};
   const db = {records:[],catalog:[demoPet],favorites:[],admin:false};
   const ui = {tab:"home",screen:null,step:0,draft:null,detail:null,filter:"",species:"Все",busy:false,autosave:null};
-  tg?.ready(); tg?.expand(); tg?.setHeaderColor?.("#153a2f"); tg?.setBackgroundColor?.("#eeebde");
+  // Telegram JS SDK may throw on unsupported methods (especially outside Telegram).
+  // Do not let optional Telegram theming prevent the whole app from starting.
+  if (tg) {
+    for (const [method, color] of [["ready"], ["expand"], ["setHeaderColor","#153a2f"], ["setBackgroundColor","#eeebde"]]) {
+      try { if (typeof tg[method] === "function") tg[method](...(color ? [color] : [])); }
+      catch (err) { console.warn("Telegram SDK method skipped:", method, err); }
+    }
+  }
 
   function notice(msg){toastNode.textContent=msg;toastNode.classList.add("show");clearTimeout(notice.timer);notice.timer=setTimeout(()=>toastNode.classList.remove("show"),3500);}
   function setBanner(){banner.innerHTML=live?"":'<div class="notice"><b>Демонстрационная версия.</b> Данные не отправляются на сервер и исчезнут после обновления страницы. Не вводите настоящие контакты или личные сведения.</div>';}
@@ -27,9 +35,9 @@
     return body;
   }
   function demoRequest(action,p){
-    if(action==="state") return structuredClone(db);
+    if(action==="state") return clone(db);
     if(action==="save"){
-      const r=structuredClone(p.record), pos=db.records.findIndex(x=>x.id===r.id);
+      const r=clone(p.record), pos=db.records.findIndex(x=>x.id===r.id);
       r.owner_id="demo";r.viewer_role=r.kind==="pet"?"owner":"applicant";
       if(pos>=0) db.records[pos]=r; else db.records.unshift(r);
       r.owner_id="demo";
@@ -72,7 +80,7 @@
     const items=[["home","⌂","Главная"],["catalog","⌕","Поиск"],["favorites","♡","Избранное"],["responses","✉","Отклики"],["profile","♙","Профиль"]];
     nav.innerHTML=items.map(([id,ico,title])=>'<button class="nav-btn '+(ui.tab===id?"active":"")+'" type="button" data-action="tab" data-tab="'+id+'"><span class="nav-icon">'+ico+'</span><span>'+title+'</span></button>').join("");
   }
-  function render(){setBanner();navRender();if(ui.screen==="wizard"){renderWizard();return;}if(ui.screen==="detail"){renderDetail();return;}if(ui.screen==="help"){renderHelp();return;}if(ui.tab==="home")renderHome();else if(ui.tab==="catalog")renderCatalog();else if(ui.tab==="favorites")renderFavorites();else if(ui.tab==="responses")renderResponses();else renderProfile();}
+  function render(){window.__lapmostReady = true;setBanner();navRender();if(ui.screen==="wizard"){renderWizard();return;}if(ui.screen==="detail"){renderDetail();return;}if(ui.screen==="help"){renderHelp();return;}if(ui.tab==="home")renderHome();else if(ui.tab==="catalog")renderCatalog();else if(ui.tab==="favorites")renderFavorites();else if(ui.tab==="responses")renderResponses();else renderProfile();}
   function renderHome(){
     app.innerHTML='<section class="card dark hero"><p class="eyebrow">социальный сервис</p><h1 class="display">У каждого питомца должен быть дом.</h1><p class="lead">Когда обстоятельства меняются, забота остается.</p></section>'+
     '<section class="card pink action-card"><div><p class="eyebrow">Отдающая сторона</p><h2 class="section-title">Найти решение для питомца</h2><p class="muted">Временный уход или новый дом</p></div><button class="round-arrow" aria-label="Создать анкету" data-action="new-pet">↗</button></section>'+
@@ -168,7 +176,7 @@
   }
   async function saveDraft(status="draft"){
     if(!ui.draft)return;
-    const record=structuredClone(ui.draft);record.status=status;
+    const record=clone(ui.draft);record.status=status;
     await request("save",{record});
     ui.draft.status=status;
   }
@@ -227,7 +235,7 @@
       else if(action==="back"){ui.screen=null;render();}
       else if(action==="apply"){if(db.records.some(r=>r.kind==="application"&&r.data.pet_id===el.dataset.id&&r.status!=="rejected")){notice("Вы уже отправили отклик на этого питомца");return;}newDraft("application",el.dataset.id);}
       else if(action==="favorite"){await toggleFav(el.dataset.id);}
-      else if(action==="edit"){const r=db.records.find(x=>x.id===el.dataset.id);if(r){ui.draft=structuredClone(r);ui.draft.status="draft";ui.step=0;ui.screen="wizard";render();}}
+      else if(action==="edit"){const r=db.records.find(x=>x.id===el.dataset.id);if(r){ui.draft=clone(r);ui.draft.status="draft";ui.step=0;ui.screen="wizard";render();}}
       else if(action==="prev"){await advance(-1);}
       else if(action==="next"){await advance(1);}
       else if(action==="save-exit"){clearTimeout(ui.autosave);await saveDraft();ui.screen=null;ui.draft=null;ui.tab="profile";await reload();render();notice("Черновик сохранен.");}

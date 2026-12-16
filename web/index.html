@@ -12,7 +12,23 @@
   <link rel="stylesheet" href="./styles.css">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="./config.js"></script>
-  <script src="./app.js" defer></script>
+  <script>
+    // Fallback when a script is blocked, cached incorrectly, or fails at startup.
+    window.__lapmostReady = false;
+    window.addEventListener("error", function(event) {
+      if (window.__lapmostReady) return;
+      var root = document.getElementById("root");
+      if (root) root.innerHTML = '<section class="card"><h2 class="section-title">Не удалось запустить приложение</h2><p>Проверьте соединение и обновите страницу. Ошибка: '+String(event.message||"загрузка скриптов").replace(/[<>]/g,"")+'</p><button class="btn secondary" onclick="location.reload()">Повторить попытку</button></section>';
+    });
+    setTimeout(function() {
+      if (window.__lapmostReady) return;
+      var root = document.getElementById("root");
+      if (root && root.textContent.includes("Загружаем ЛапМост")) {
+        root.innerHTML = '<section class="card"><h2 class="section-title">Не удалось загрузить ЛапМост</h2><p>Интерфейс не запустился. Попробуйте обновить страницу или открыть ее в другом браузере.</p><button class="btn secondary" onclick="location.reload()">Обновить</button></section>';
+      }
+    }, 3500);
+  </script>
+  <script src="./app.js?v=3" defer></script>
 </head>
 <body>
   <div class="shell">
