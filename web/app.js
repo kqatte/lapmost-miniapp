@@ -29,7 +29,8 @@
   function demoRequest(action,p){
     if(action==="state") return structuredClone(db);
     if(action==="save"){
-      const r=structuredClone(p.record), pos=db.records.findIndex(x=>x.id===r.id);\n      r.owner_id="demo";r.viewer_role=r.kind==="pet"?"owner":"applicant";
+      const r=structuredClone(p.record), pos=db.records.findIndex(x=>x.id===r.id);
+      r.owner_id="demo";r.viewer_role=r.kind==="pet"?"owner":"applicant";
       if(pos>=0) db.records[pos]=r; else db.records.unshift(r);
       r.owner_id="demo";
       if(r.kind==="pet"&&r.status==="published") db.catalog.unshift(r);
