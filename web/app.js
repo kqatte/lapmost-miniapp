@@ -102,8 +102,9 @@
   function renderDetail(){
     const r=ui.detail;if(!r){ui.screen=null;render();return;}
     const favorite=db.favorites.includes(r.id);
+    const ownPet=live && db.records.some(x=>x.kind==="pet"&&x.id===r.id&&x.viewer_role==="owner");
     app.innerHTML='<p class="eyebrow">Знакомство с питомцем</p><h1 class="page-title">'+h(r.data.name||"Питомец")+'</h1><section class="card">'+imageHTML(r)+'<div class="tags"><span class="tag">'+h(r.data.species||"")+'</span><span class="tag">'+h(r.data.mode||"")+'</span></div>'+dataTable(r.data)+'</section>'+
-      '<div class="btn-row">'+button("apply","Хочу познакомиться","dark",'data-id="'+h(r.id)+'"')+button("favorite",favorite?"Убрать из избранного":"В избранное","secondary",'data-id="'+h(r.id)+'"')+'</div><p class="note">До согласия обеих сторон контакты владельца скрыты. Знакомство не гарантирует передачу.</p>'+button("back","Назад","secondary");
+      '<div class="btn-row">'+(ownPet?'':button("apply","Хочу познакомиться","dark",'data-id="'+h(r.id)+'"'))+button("favorite",favorite?"Убрать из избранного":"В избранное","secondary",'data-id="'+h(r.id)+'"')+'</div>'+(ownPet?'<p class="note">Это ваша карточка питомца. Откликнуться на нее со своего аккаунта нельзя. Для проверки откликов откройте ЛапМост с другого Telegram-аккаунта.</p>':'<p class="note">До согласия обеих сторон контакты владельца скрыты. Знакомство не гарантирует передачу.</p>')+button("back","Назад","secondary");
   }
   function renderResponses(){
     const apps=db.records.filter(r=>r.kind==="application");
@@ -233,7 +234,7 @@
       else if(action==="new-pet"){newDraft("pet");}
       else if(action==="pet-detail"){ui.detail=db.catalog.find(x=>x.id===el.dataset.id);ui.screen="detail";render();}
       else if(action==="back"){ui.screen=null;render();}
-      else if(action==="apply"){if(db.records.some(r=>r.kind==="application"&&r.data.pet_id===el.dataset.id&&r.status!=="rejected")){notice("Вы уже отправили отклик на этого питомца");return;}newDraft("application",el.dataset.id);}
+      else if(action==="apply"){if(live && db.records.some(r=>r.kind==="pet"&&r.id===el.dataset.id&&r.viewer_role==="owner")){notice("Нельзя откликнуться на собственную карточку. Для проверки используйте другой Telegram-аккаунт.");return;}if(db.records.some(r=>r.kind==="application"&&r.data.pet_id===el.dataset.id&&r.status!=="rejected")){notice("Вы уже отправили отклик на этого питомца");return;}newDraft("application",el.dataset.id);}
       else if(action==="favorite"){await toggleFav(el.dataset.id);}
       else if(action==="edit"){const r=db.records.find(x=>x.id===el.dataset.id);if(r){ui.draft=clone(r);ui.draft.status="draft";ui.step=0;ui.screen="wizard";render();}}
       else if(action==="prev"){await advance(-1);}
