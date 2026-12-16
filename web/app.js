@@ -76,9 +76,23 @@
     const entries=privateView?Object.entries(d||{}).filter(([k,v])=>v!==undefined&&v!==null&&v!==""&&!["photos","pet_id","authority","adult"].includes(k)):publicEntries(d);
     return entries.map(([k,v])=>'<div class="kv"><span>'+h(human(k))+'</span><span>'+h(typeof v==="boolean"?(v?"Да":"Нет"):v)+'</span></div>').join("");
   }
+  const iconPaths={
+    home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+    search:'<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>',
+    heart:'<path d="M20.8 4.9a5.4 5.4 0 0 0-7.6 0L12 6.1l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.5a5.4 5.4 0 0 0 0-7.6z"/>',
+    messages:'<path d="M20 11.6a7.8 7.8 0 0 1-7.8 7.8 9 9 0 0 1-3.1-.6L4 21l1.2-4.1A7.8 7.8 0 1 1 20 11.6Z"/><path d="M8 11.5h8M8 14.5h5"/>',
+    user:'<circle cx="12" cy="8" r="4"/><path d="M4.6 21a7.4 7.4 0 0 1 14.8 0"/>',
+    arrowLeft:'<path d="m12 19-7-7 7-7M5 12h14"/>'
+  };
+  function icon(name){
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(iconPaths[name]||'')+'</svg>';
+  }
+  function backLink(label="Назад"){
+    return '<button class="page-back" type="button" data-action="back-nav">'+icon("arrowLeft")+'<span>'+h(label)+'</span></button>';
+  }
   function navRender(){
-    const items=[["home","⌂","Главная"],["catalog","⌕","Поиск"],["favorites","♡","Избранное"],["responses","✉","Отклики"],["profile","♙","Профиль"]];
-    nav.innerHTML=items.map(([id,ico,title])=>'<button class="nav-btn '+(ui.tab===id?"active":"")+'" type="button" data-action="tab" data-tab="'+id+'"><span class="nav-icon">'+ico+'</span><span>'+title+'</span></button>').join("");
+    const items=[["home","home","Главная"],["catalog","search","Поиск"],["favorites","heart","Избранное"],["responses","messages","Отклики"],["profile","user","Профиль"]];
+    nav.innerHTML=items.map(([id,ico,title])=>'<button class="nav-btn '+(ui.tab===id?"active":"")+'" type="button" data-action="tab" data-tab="'+id+'" '+(ui.tab===id?'aria-current="page"':'')+' aria-label="'+title+'"><span class="nav-icon">'+icon(ico)+'</span><span>'+title+'</span></button>').join("");
   }
   function render(){window.__lapmostReady = true;setBanner();navRender();if(ui.screen==="wizard"){renderWizard();return;}if(ui.screen==="detail"){renderDetail();return;}if(ui.screen==="help"){renderHelp();return;}if(ui.tab==="home")renderHome();else if(ui.tab==="catalog")renderCatalog();else if(ui.tab==="favorites")renderFavorites();else if(ui.tab==="responses")renderResponses();else renderProfile();}
   function renderHome(){
