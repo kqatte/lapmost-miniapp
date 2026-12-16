@@ -1,0 +1,3 @@
+project_id = "lapmost"
+[functions.lapmost]
+verify_jwt = false

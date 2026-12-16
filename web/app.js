@@ -1,0 +1,243 @@
+"use strict";
+(() => {
+  const tg = window.Telegram?.WebApp;
+  const cfg = window.LAPMOST_CONFIG || {};
+  const endpoint = (cfg.SUPABASE_URL || "").replace(/\/$/, "") + "/functions/v1/lapmost";
+  const live = Boolean(cfg.SUPABASE_URL && tg?.initData && !new URLSearchParams(location.search).has("demo"));
+  const app = document.querySelector("#root");
+  const banner = document.querySelector("#banner");
+  const nav = document.querySelector("#bottom-nav");
+  const toastNode = document.querySelector("#toast");
+  const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const uid = () => crypto.randomUUID();
+  const statusLabels = {draft:"Черновик",pending:"На модерации",published:"Опубликовано",rejected:"Нужны исправления",meeting:"Знакомство",owner_confirmed:"Ожидает подтверждения",transferred:"Передан в новый дом",closed:"Закрыто"};
+  const demoPet = {id:"00000000-0000-4000-8000-000000000001",kind:"pet",owner_id:"other",status:"published",data:{name:"Марта",species:"Кошка",age:"3 года",city:"Москва",mode:"Постоянный дом",character:"Спокойная, любит подоконники, ладит со взрослыми.",cats:"Не знаю",dogs:"Нет",health:"Без известных хронических заболеваний",photos:[]}};
+  const db = {records:[],catalog:[demoPet],favorites:[],admin:false};
+  const ui = {tab:"home",screen:null,step:0,draft:null,detail:null,filter:"",species:"Все",busy:false,autosave:null};
+  tg?.ready(); tg?.expand(); tg?.setHeaderColor?.("#153a2f"); tg?.setBackgroundColor?.("#eeebde");
+
+  function notice(msg){toastNode.textContent=msg;toastNode.classList.add("show");clearTimeout(notice.timer);notice.timer=setTimeout(()=>toastNode.classList.remove("show"),3500);}
+  function setBanner(){banner.innerHTML=live?"":'<div class="notice"><b>Демонстрационная версия.</b> Данные не отправляются на сервер и исчезнут после обновления страницы. Не вводите настоящие контакты или личные сведения.</div>';}
+  async function request(action, payload={}){
+    if(!live) return demoRequest(action,payload);
+    const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json","X-Telegram-Init-Data":tg.initData},body:JSON.stringify({action,...payload})});
+    let body;
+    try{body=await response.json();}catch{throw Error("Сервер временно недоступен. Попробуйте позже.");}
+    if(!response.ok) throw Error(typeof body.error==="string"?body.error:"Не удалось выполнить действие");
+    return body;
+  }
+  function demoRequest(action,p){
+    if(action==="state") return structuredClone(db);
+    if(action==="save"){
+      const r=structuredClone(p.record), pos=db.records.findIndex(x=>x.id===r.id);\n      r.owner_id="demo";r.viewer_role=r.kind==="pet"?"owner":"applicant";
+      if(pos>=0) db.records[pos]=r; else db.records.unshift(r);
+      r.owner_id="demo";
+      if(r.kind==="pet"&&r.status==="published") db.catalog.unshift(r);
+      return {ok:true};
+    }
+    if(action==="favorite"){
+      db.favorites=p.pet_id && db.favorites.includes(p.pet_id)?db.favorites.filter(x=>x!==p.pet_id):[...db.favorites,p.pet_id];
+      return {ok:true};
+    }
+    if(action==="status"){const r=db.records.find(x=>x.id===p.id);if(!r)throw Error("Заявка не найдена");r.status=p.status;if(p.reason)r.data.moderation_note=p.reason;return {ok:true};}
+    throw Error("Неизвестное действие");
+  }
+  async function reload(){const x=await request("state");db.records=x.records||[];db.catalog=x.catalog||[];db.favorites=x.favorites||[];db.admin=Boolean(x.admin);}
+  function label(key){return statusLabels[key]||key;}
+  function badge(status){return '<span class="pill '+(["pending","rejected"].includes(status)?"wait":"neutral")+'">'+h(label(status))+'</span>';}
+  function button(action,labelText,cls="",attrs=""){return '<button type="button" class="btn '+cls+'" data-action="'+action+'" '+attrs+'>'+h(labelText)+'</button>';}
+  function empty(icon,title,text){return '<div class="empty"><div class="symbol">'+h(icon)+'</div><h2 class="section-title">'+h(title)+'</h2><p class="muted">'+h(text)+'</p></div>';}
+  function human(key){
+    return {role:"Кто заполняет",mode:"Тип помощи",duration:"Предполагаемый срок",name:"Кличка / имя",species:"Вид",breed:"Порода",age:"Возраст",gender:"Пол",city:"Город",urgency:"Срочность",health:"Здоровье",vaccinations:"Прививки",medication:"Лекарства и расходы",sterilization:"Стерилизация",care:"Уход и питание",character:"Характер",children:"Отношение к детям",cats:"Отношение к кошкам",dogs:"Отношение к собакам",reason:"Причина обращения",contact:"Контакт",housing:"Условия проживания",family:"Семья",animals:"Другие животные",experience:"Опыт ухода",vet:"Готовность к лечению",pet_id:"Питомец"}[key]||key;
+  }
+  function photo(src){
+    return typeof src==="string"&&(/^data:image\/(jpeg|png|webp);base64,/.test(src)||/^https:\/\//.test(src));
+  }
+  function imageHTML(r){
+    const src=(r.data.photos||[]).find(photo);
+    return src?'<img class="pet-photo" src="'+h(src)+'" alt="Фото питомца" loading="lazy">':'<div class="photo-placeholder">Из дома в дом ✦</div>';
+  }
+  function petCard(r){
+    return '<article class="card pet-card">'+imageHTML(r)+'<div class="tags"><span class="tag">'+h(r.data.species||"Питомец")+'</span><span class="tag">'+h(r.data.city||"Город не указан")+'</span></div><h3 class="section-title" style="margin-top:11px">'+h(r.data.name||"Без клички")+'</h3><p class="muted">'+h([r.data.age,r.data.mode].filter(Boolean).join(" · "))+'</p><p>'+h((r.data.character||"").slice(0,170))+'</p>'+button("pet-detail","Подробнее","secondary",'data-id="'+h(r.id)+'"')+'</article>';
+  }
+  function publicEntries(data){
+    return Object.entries(data||{}).filter(([k,v])=>v!==undefined&&v!==null&&v!==""&&!["photos","reason","contact","authority","role","pet_id","adult"].includes(k));
+  }
+  function dataTable(d,privateView=false){
+    const entries=privateView?Object.entries(d||{}).filter(([k,v])=>v!==undefined&&v!==null&&v!==""&&!["photos","pet_id","authority","adult"].includes(k)):publicEntries(d);
+    return entries.map(([k,v])=>'<div class="kv"><span>'+h(human(k))+'</span><span>'+h(typeof v==="boolean"?(v?"Да":"Нет"):v)+'</span></div>').join("");
+  }
+  function navRender(){
+    const items=[["home","⌂","Главная"],["catalog","⌕","Поиск"],["favorites","♡","Избранное"],["responses","✉","Отклики"],["profile","♙","Профиль"]];
+    nav.innerHTML=items.map(([id,ico,title])=>'<button class="nav-btn '+(ui.tab===id?"active":"")+'" type="button" data-action="tab" data-tab="'+id+'"><span class="nav-icon">'+ico+'</span><span>'+title+'</span></button>').join("");
+  }
+  function render(){setBanner();navRender();if(ui.screen==="wizard"){renderWizard();return;}if(ui.screen==="detail"){renderDetail();return;}if(ui.screen==="help"){renderHelp();return;}if(ui.tab==="home")renderHome();else if(ui.tab==="catalog")renderCatalog();else if(ui.tab==="favorites")renderFavorites();else if(ui.tab==="responses")renderResponses();else renderProfile();}
+  function renderHome(){
+    app.innerHTML='<section class="card dark hero"><p class="eyebrow">социальный сервис</p><h1 class="display">У каждого питомца должен быть дом.</h1><p class="lead">Когда обстоятельства меняются, забота остается.</p></section>'+
+    '<section class="card pink action-card"><div><p class="eyebrow">Отдающая сторона</p><h2 class="section-title">Найти решение для питомца</h2><p class="muted">Временный уход или новый дом</p></div><button class="round-arrow" aria-label="Создать анкету" data-action="new-pet">↗</button></section>'+
+    '<section class="card action-card"><div><p class="eyebrow">Принимающая сторона</p><h2 class="section-title">Найти питомца</h2><p class="muted">Стать для кого-то новым домом</p></div><button class="round-arrow" aria-label="Открыть каталог" data-action="tab" data-tab="catalog">↗</button></section>'+
+    '<h2 class="section-title">Как работает ЛапМост?</h2><section class="card"><div class="steps"><div class="step-line"><div class="step-num">1</div><div>Заполняется анкета питомца или кандидата</div></div><div class="step-line"><div class="step-num">2</div><div>Информация проходит проверку и участники знакомятся</div></div><div class="step-line"><div class="step-num">3</div><div>Питомец безопасно переходит из дома в дом</div></div></div></section>'+
+    '<section class="card"><h2 class="section-title">Нужна срочная помощь?</h2><p>Если питомец остался без ухода, сначала обеспечьте ему безопасное место, воду и корм.</p>'+button("help","Что делать дальше","secondary")+'</section>';
+  }
+  function renderHelp(){app.innerHTML='<p class="eyebrow">Важно</p><h1 class="page-title">Если помощь нужна срочно</h1><section class="card"><div class="steps"><div class="step-line"><span class="step-num">1</span><div>Обеспечьте питомцу безопасное место, воду и корм. Если животное ранено — обратитесь к ветеринару.</div></div><div class="step-line"><span class="step-num">2</span><div>Уточните, кто является владельцем или законным представителем. Не передавайте чужое животное без подтверждения полномочий.</div></div><div class="step-line"><span class="step-num">3</span><div>Свяжитесь с родственниками владельца, местными волонтерами или профильными организациями. При необходимости запросите временную передержку.</div></div><div class="step-line"><span class="step-num">4</span><div>Подготовьте сведения о привычках, здоровье и уходе, а затем начните оформление заявки.</div></div></div></section>'+button("new-pet","Заполнить анкету")+'<p class="note">ЛапМост не является экстренной службой и не может гарантировать немедленную передержку.</p>';}
+  function renderCatalog(){
+    let rows=db.catalog.filter(r=>r.status==="published");
+    const q=ui.filter.toLowerCase().trim();if(q)rows=rows.filter(r=>[r.data.name,r.data.city,r.data.breed,r.data.character].join(" ").toLowerCase().includes(q));
+    if(ui.species!=="Все")rows=rows.filter(r=>r.data.species===ui.species);
+    app.innerHTML='<p class="eyebrow">Принимающая сторона</p><h1 class="page-title">Найти питомца</h1>'+
+      '<label class="field"><span class="field-title">Поиск</span><input id="catalog-search" class="control" placeholder="Кличка, город, особенность" value="'+h(ui.filter)+'"></label>'+
+      '<div class="filter-row"><button class="btn '+(ui.species==="Все"?"dark":"secondary")+'" data-action="species" data-value="Все">Все</button><select class="control" id="species-filter"><option value="Все">Все виды</option>'+["Кошка","Собака","Другое"].map(v=>'<option value="'+v+'" '+(ui.species===v?"selected":"")+'>'+v+'</option>').join("")+'</select></div>'+
+      (rows.length?'<div class="list">'+rows.map(petCard).join("")+'</div>':empty("♡","Пока нет подходящих питомцев","Попробуйте изменить фильтры или заглянуть позже."));
+  }
+  function renderFavorites(){const pets=db.catalog.filter(r=>db.favorites.includes(r.id));app.innerHTML='<p class="eyebrow">Сохраненное</p><h1 class="page-title">Избранное</h1>'+(pets.length?pets.map(petCard).join(""):empty("♡","Здесь пока пусто","Добавляйте питомцев в избранное, чтобы вернуться к ним позже."));}
+  function renderDetail(){
+    const r=ui.detail;if(!r){ui.screen=null;render();return;}
+    const favorite=db.favorites.includes(r.id);
+    app.innerHTML='<p class="eyebrow">Знакомство с питомцем</p><h1 class="page-title">'+h(r.data.name||"Питомец")+'</h1><section class="card">'+imageHTML(r)+'<div class="tags"><span class="tag">'+h(r.data.species||"")+'</span><span class="tag">'+h(r.data.mode||"")+'</span></div>'+dataTable(r.data)+'</section>'+
+      '<div class="btn-row">'+button("apply","Хочу познакомиться","dark",'data-id="'+h(r.id)+'"')+button("favorite",favorite?"Убрать из избранного":"В избранное","secondary",'data-id="'+h(r.id)+'"')+'</div><p class="note">До согласия обеих сторон контакты владельца скрыты. Знакомство не гарантирует передачу.</p>'+button("back","Назад","secondary");
+  }
+  function renderResponses(){
+    const apps=db.records.filter(r=>r.kind==="application");
+    app.innerHTML='<p class="eyebrow">Заявки и знакомства</p><h1 class="page-title">Отклики</h1>'+
+    (apps.length?apps.map(r=>'<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="section-title">'+h(r.data.name||"Кандидат")+'</h2>'+badge(r.status)+'</div>'+
+    dataTable(r.data,true)+
+    (r.status==="pending"&&r.viewer_role==="pet_owner"?'<div class="btn-row">'+button("change-status","Пригласить к знакомству","dark",'data-id="'+h(r.id)+'" data-status="meeting"')+button("change-status","Отклонить","secondary",'data-id="'+h(r.id)+'" data-status="rejected"')+'</div>':"")+
+    (r.status==="meeting"&&r.viewer_role==="pet_owner"?button("change-status","Подтвердить передачу","dark",'data-id="'+h(r.id)+'" data-status="owner_confirmed"'):"")+
+    (r.status==="owner_confirmed"&&r.viewer_role==="applicant"?button("change-status","Подтвердить получение","dark",'data-id="'+h(r.id)+'" data-status="transferred"'):"")+
+    '</section>').join(""):empty("✉","Откликов пока нет","Здесь появятся ваши входящие и отправленные заявки."));
+  }
+  function renderProfile(){
+    const own=db.records.filter(r=>r.kind==="pet"&&(!live||r.viewer_role==="owner"));
+    const pending=db.admin?db.records.filter(r=>r.kind==="pet"&&r.status==="pending"):[];
+    app.innerHTML='<p class="eyebrow">Личный кабинет</p><h1 class="page-title">Мои анкеты</h1>'+button("new-pet","Добавить питомца","dark")+
+    '<div style="height:16px"></div>'+(own.length?own.map(r=>'<section class="card"><div style="display:flex;justify-content:space-between;gap:12px"><h2 class="section-title">'+h(r.data.name||"Анкета питомца")+'</h2>'+badge(r.status)+'</div><p class="muted">'+h([r.data.species,r.data.city].filter(Boolean).join(" · "))+'</p>'+
+      (r.data.moderation_note?'<p class="error">Комментарий модератора: '+h(r.data.moderation_note)+'</p>':"")+
+      (["draft","rejected"].includes(r.status)?button("edit","Продолжить заполнение","secondary",'data-id="'+h(r.id)+'"'):"")+
+      (r.status==="published"?button("change-status","Закрыть карточку","secondary",'data-id="'+h(r.id)+'" data-status="closed"'):"")+
+      '</section>').join(""):empty("✧","Пока нет анкет","Начните с создания карточки питомца."))+
+    (db.admin?'<p class="eyebrow">Модерация</p><h2 class="section-title">Ожидают проверки</h2>'+ (pending.length?pending.map(r=>'<section class="card"><b>'+h(r.data.name||"Питомец")+'</b>'+dataTable(r.data,true)+'<div class="btn-row">'+button("change-status","Опубликовать","dark",'data-id="'+h(r.id)+'" data-status="published"')+button("change-status","Отклонить","secondary",'data-id="'+h(r.id)+'" data-status="rejected"')+'</div></section>').join(""):'<p class="muted">Новых заявок нет.</p>'):"")+
+    '<p class="note">Статус изменяется после проверки заявки. Для внесения изменений используйте черновик или дождитесь комментария модератора.</p>';
+  }
+  const petSteps=[
+    {title:"Ситуация",fields:[["role","Кто заполняет анкету?","select",["Владелец","Родственник или близкий","Нашедший питомца"]],["mode","Какая помощь нужна?","select",["Постоянный дом","Временный уход"]],["duration","Если временно, на какой срок?","text"],["authority","Подтверждаю, что имею право организовать уход или передачу и предоставляю достоверные сведения","check"]]},
+    {title:"О питомце",fields:[["name","Кличка","text"],["species","Вид животного","select",["Кошка","Собака","Другое"]],["breed","Порода (если известна)","text"],["age","Возраст","text"],["gender","Пол","select",["Самка","Самец","Не знаю"]],["city","Город","text"],["urgency","Насколько срочно нужна помощь?","select",["В ближайшие дни","В течение месяца","Без срочности"]]]},
+    {title:"Здоровье и уход",fields:[["health","Что важно знать о здоровье?","textarea"],["vaccinations","Прививки","select",["Да","Нет","Не знаю"]],["medication","Лекарства, лечение и регулярные расходы","textarea"],["sterilization","Стерилизация","select",["Да","Нет","Не знаю"]],["care","Питание, режим, особый уход","textarea"]]},
+    {title:"Характер и совместимость",fields:[["character","Характер и привычки","textarea"],["children","Отношение к детям","select",["Хорошо","Не подходит","Не знаю"]],["cats","Отношение к кошкам","select",["Хорошо","Не подходит","Не знаю"]],["dogs","Отношение к собакам","select",["Хорошо","Не подходит","Не знаю"]]]},
+    {title:"Контакты и фотографии",fields:[["reason","Причина обращения (видна только команде)","textarea"],["contact","Как с вами связаться? (не публикуется)","text"],["photos","Фотографии (до 5)","photos"]]}
+  ];
+  const applicantSteps=[
+    {title:"О вас",fields:[["name","Как к вам обращаться?","text"],["city","Город","text"],["housing","Условия проживания","textarea"],["family","Кто живет вместе с вами?","textarea"],["animals","Есть ли другие животные?","textarea"],["adult","Мне уже исполнилось 18 лет","check"]]},
+    {title:"Опыт и готовность",fields:[["experience","Ваш опыт ухода за животными","textarea"],["vet","Готовность к ветеринарным расходам и лечению","textarea"],["reason","Почему хотите взять питомца?","textarea"],["contact","Как с вами связаться? (не публикуется)","text"]]}
+  ];
+  function required(){
+    if(ui.draft.kind==="pet")return ["name","species","city","role","mode","authority","contact"];
+    return ["name","city","housing","experience","contact","adult","pet_id"];
+  }
+  function formField([key,title,type,opts]){
+    const v=ui.draft.data[key]??"";
+    const hint=key==="role"?'Если вы нашли чужое животное, право передачи дополнительно проверяется.':key==="authority"?"Без согласия владельца или подтвержденных полномочий постоянная передача невозможна.":key==="photos"?"До 5 фотографий. Для пилота изображения автоматически уменьшаются.":key==="reason"?"Этот ответ не появится в публичной карточке.":"";
+    if(type==="check")return '<label class="field check-row"><input type="checkbox" data-field="'+key+'" '+(v?"checked":"")+'><span><b>'+h(title)+'</b>'+(hint?'<span class="field-hint">'+h(hint)+'</span>':"")+'</span></label>';
+    let control="";
+    if(type==="select")control='<select class="control" data-field="'+key+'"><option value="">Выберите</option>'+opts.map(x=>'<option value="'+h(x)+'" '+(x===v?"selected":"")+'>'+h(x)+'</option>').join("")+'</select>';
+    else if(type==="textarea")control='<textarea class="control" data-field="'+key+'" rows="3" placeholder="Расскажите своими словами">'+h(v)+'</textarea>';
+    else if(type==="photos")control='<input class="control" type="file" id="upload" accept="image/*" multiple><span class="field-hint">Добавлено: '+(Array.isArray(v)?v.length:0)+' из 5</span>'+ (Array.isArray(v)?'<div class="photo-strip">'+v.filter(photo).map(s=>'<img alt="Фото питомца" src="'+h(s)+'">').join("")+'</div>':"");
+    else control='<input class="control" data-field="'+key+'" value="'+h(v)+'" placeholder="'+(key==="contact"?"Telegram @username или телефон":"Введите ответ")+'">';
+    return '<label class="field"><span class="field-title">'+h(title)+'</span>'+(hint?'<span class="field-hint">'+h(hint)+'</span>':"")+control+'</label>';
+  }
+  function renderWizard(){
+    const steps=ui.draft.kind==="pet"?petSteps:applicantSteps;
+    if(ui.step>=steps.length){
+      const privateD=ui.draft.data;
+      app.innerHTML='<p class="eyebrow">Проверьте перед отправкой</p><h1 class="page-title">Предпросмотр карточки</h1>'+
+      '<section class="card"><p class="eyebrow">Так увидят вашу анкету</p>'+dataTable(privateD,ui.draft.kind!=="pet")+'</section>'+
+      (ui.draft.kind==="pet"?'<section class="card pink"><h2 class="section-title">Приватность</h2><p>Причина обращения и контакт не отображаются в публичной карточке. Заявка сначала попадает на модерацию.</p></section>':"")+
+      '<p class="note">Отправка анкеты не гарантирует автоматическую публикацию или передачу питомца.</p>'+
+      button("submit","Отправить на рассмотрение","dark")+'<div style="height:9px"></div>'+button("prev","Вернуться к редактированию","secondary");
+      return;
+    }
+    const s=steps[ui.step];
+    app.innerHTML='<p class="eyebrow">'+(ui.draft.kind==="pet"?"Карточка питомца":"Анкета кандидата")+'</p><h1 class="page-title">'+h(s.title)+'</h1><p class="muted">Шаг '+(ui.step+1)+' из '+steps.length+'</p><div class="progress"><i style="width:'+((ui.step+1)*100/steps.length)+'%"></i></div>'+
+      '<section class="card">'+s.fields.map(formField).join("")+'</section>'+
+      '<div class="btn-row">'+(ui.step>0?button("prev","Назад","secondary"):"")+button("next",ui.step===steps.length-1?"Предпросмотр":"Продолжить","dark")+'</div>'+
+      '<div style="height:9px"></div>'+button("save-exit","Сохранить черновик и выйти","secondary")+'<p class="tiny muted">Черновик сохраняется после изменения поля и перехода к следующему шагу.</p>';
+  }
+  function newDraft(kind,petId=""){
+    ui.draft={id:uid(),kind,status:"draft",data:petId?{pet_id:petId}:{}};
+    ui.step=0;ui.screen="wizard";render();
+  }
+  async function saveDraft(status="draft"){
+    if(!ui.draft)return;
+    const record=structuredClone(ui.draft);record.status=status;
+    await request("save",{record});
+    ui.draft.status=status;
+  }
+  function changeField(target){
+    const key=target.dataset.field;if(!key||!ui.draft)return;
+    ui.draft.data[key]=target.type==="checkbox"?target.checked:target.value;
+    clearTimeout(ui.autosave);
+    ui.autosave=setTimeout(()=>saveDraft().catch(e=>notice("Не сохранено: "+e.message)),900);
+  }
+  async function advance(dir){
+    clearTimeout(ui.autosave);
+    if(dir>0 && ui.draft.kind==="pet" && ui.step===0 && !ui.draft.data.authority){notice("Необходимо подтвердить полномочия.");return;}
+    await saveDraft();ui.step=Math.max(0,ui.step+dir);render();window.scrollTo(0,0);
+  }
+  async function submit(){
+    clearTimeout(ui.autosave);
+    const miss=required().filter(k=>!ui.draft.data[k]);if(miss.length){notice("Заполните обязательные поля: "+miss.map(human).join(", "));return;}
+    await saveDraft("pending");ui.draft=null;ui.screen=null;ui.tab="profile";await reload();render();notice("Анкета отправлена на рассмотрение.");
+  }
+  async function compress(file){
+    if(file.size>8*1024*1024)throw Error("Исходное фото больше 8 МБ");
+    const url=URL.createObjectURL(file);
+    try{
+      const image=new Image();image.src=url;await image.decode();
+      const scale=Math.min(1,720/Math.max(image.width,image.height));
+      const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+      canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+      return canvas.toDataURL("image/jpeg",.65);
+    }finally{URL.revokeObjectURL(url);}
+  }
+  async function upload(input){
+    const files=[...input.files].slice(0,5);
+    if(!files.length)return;
+    notice("Обрабатываем фотографии...");
+    const pics=[];for(const f of files){pics.push(await compress(f));}
+    ui.draft.data.photos=pics;
+    await saveDraft();render();notice("Фото добавлены.");
+  }
+  async function changeStatus(id,status){
+    let reason="";
+    if(status==="rejected"){reason=prompt("Причина отклонения для пользователя:")||"";if(!reason.trim())return;}
+    if(["closed","transferred","owner_confirmed"].includes(status)&&!confirm("Подтвердить действие?"))return;
+    await request("status",{id,status,reason});await reload();render();notice("Статус обновлен.");
+  }
+  async function toggleFav(id){
+    await request("favorite",{pet_id:id});await reload();ui.detail=db.catalog.find(x=>x.id===id)||ui.detail;render();notice("Избранное обновлено.");
+  }
+  async function handle(action,el){
+    if(ui.busy)return;ui.busy=true;
+    try{
+      if(action==="tab"){clearTimeout(ui.autosave);if(ui.screen==="wizard"&&ui.draft)await saveDraft();ui.screen=null;ui.draft=null;ui.tab=el.dataset.tab;await reload();render();}
+      else if(action==="home"){ui.screen=null;ui.tab="home";await reload();render();}
+      else if(action==="help"){ui.screen="help";render();}
+      else if(action==="new-pet"){newDraft("pet");}
+      else if(action==="pet-detail"){ui.detail=db.catalog.find(x=>x.id===el.dataset.id);ui.screen="detail";render();}
+      else if(action==="back"){ui.screen=null;render();}
+      else if(action==="apply"){if(db.records.some(r=>r.kind==="application"&&r.data.pet_id===el.dataset.id&&r.status!=="rejected")){notice("Вы уже отправили отклик на этого питомца");return;}newDraft("application",el.dataset.id);}
+      else if(action==="favorite"){await toggleFav(el.dataset.id);}
+      else if(action==="edit"){const r=db.records.find(x=>x.id===el.dataset.id);if(r){ui.draft=structuredClone(r);ui.draft.status="draft";ui.step=0;ui.screen="wizard";render();}}
+      else if(action==="prev"){await advance(-1);}
+      else if(action==="next"){await advance(1);}
+      else if(action==="save-exit"){clearTimeout(ui.autosave);await saveDraft();ui.screen=null;ui.draft=null;ui.tab="profile";await reload();render();notice("Черновик сохранен.");}
+      else if(action==="submit"){await submit();}
+      else if(action==="change-status"){await changeStatus(el.dataset.id,el.dataset.status);}
+      else if(action==="species"){ui.species=el.dataset.value;renderCatalog();}
+    }catch(e){notice(e.message||"Произошла ошибка.");}finally{ui.busy=false;}
+  }
+  document.addEventListener("click",e=>{const el=e.target.closest("[data-action]");if(el)handle(el.dataset.action,el);});
+  document.addEventListener("input",e=>{if(e.target.dataset.field)changeField(e.target);if(e.target.id==="catalog-search"){ui.filter=e.target.value;const cursor=e.target.selectionStart;renderCatalog();const input=document.querySelector("#catalog-search");input.focus();input.setSelectionRange(cursor,cursor);}});
+  document.addEventListener("change",e=>{if(e.target.dataset.field)changeField(e.target);if(e.target.id==="species-filter"){ui.species=e.target.value;renderCatalog();}if(e.target.id==="upload")upload(e.target).catch(e=>notice(e.message));});
+  window.addEventListener("unhandledrejection",e=>{notice("Ошибка соединения. Проверьте интернет и повторите действие.");console.error(e.reason);});
+  reload().then(render).catch(e=>{app.innerHTML='<section class="card"><h2 class="section-title">Не удалось подключиться</h2><p>'+h(e.message)+'</p>'+button("home","Повторить попытку","secondary")+'</section>';setBanner();navRender();});
+})();
