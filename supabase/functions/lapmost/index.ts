@@ -45,7 +45,7 @@ async function telegramUser(initData: string): Promise<string> {
   const authDate=Number(params.get("auth_date"));
   const now=Math.floor(Date.now()/1000);
   if (!/^[0-9a-f]{64}$/i.test(given) || !Number.isInteger(authDate) || authDate>now+60 || now-authDate>86400) throw new HttpError(401,"Сессия Telegram устарела. Откройте приложение заново.");
-  const data=[...params.entries()].filter(([k])=>k!=="hash"&&k!=="signature").sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>k+"="+v).join("\n");
+  const data=[...params.entries()].filter(([k])=>k!=="hash").sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>k+"="+v).join("\n");
   const secret=await hmac(enc.encode("WebAppData"),enc.encode(BOT_TOKEN));
   const signature=await hmac(secret,enc.encode(data));
   const expected=[...signature].map(b=>b.toString(16).padStart(2,"0")).join("");
