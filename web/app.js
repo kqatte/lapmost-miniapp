@@ -14,11 +14,11 @@
   const statusLabels = {draft:"Черновик",pending:"На модерации",published:"Опубликовано",rejected:"Нужны исправления",meeting:"Знакомство",owner_confirmed:"Ожидает подтверждения",transferred:"Передан в новый дом",closed:"Закрыто"};
   const demoPet = {id:"00000000-0000-4000-8000-000000000001",kind:"pet",owner_id:"other",status:"published",data:{name:"Марта",species:"Кошка",age:"3 года",city:"Москва",mode:"Постоянный дом",character:"Спокойная, любит подоконники, ладит со взрослыми.",cats:"Не знаю",dogs:"Нет",health:"Без известных хронических заболеваний",photos:[]}};
   const db = {records:[],catalog:[demoPet],favorites:[],admin:false};
-  const ui = {tab:"home",screen:null,step:0,draft:null,detail:null,filter:"",species:"Все",busy:false,autosave:null};
+  const ui = {tab:"home",screen:null,step:0,draft:null,detail:null,filter:"",searchInput:"",species:"Все",busy:false,autosave:null,draftReturn:null};
   // Telegram JS SDK may throw on unsupported methods (especially outside Telegram).
   // Do not let optional Telegram theming prevent the whole app from starting.
   if (tg) {
-    for (const [method, color] of [["ready"], ["expand"], ["setHeaderColor","#153a2f"], ["setBackgroundColor","#eeebde"]]) {
+    for (const [method, color] of [["ready"], ["expand"], ["setHeaderColor","#14382C"], ["setBackgroundColor","#F3EEE3"]]) {
       try { if (typeof tg[method] === "function") tg[method](...(color ? [color] : [])); }
       catch (err) { console.warn("Telegram SDK method skipped:", method, err); }
     }
@@ -110,14 +110,12 @@
         '<img class="hero-cat-art" src="./assets/hero-cat.svg" alt="Черная кошка выглядывает из зеленого блока">'+
       '</section>'+
       '<div class="home-section-heading"><p class="eyebrow">Навстречу друг другу</p><h2 class="home-heading">С чего <em>начнем?</em></h2></div>'+
-      '<section class="home-choice choice-pink">'+
-        '<div class="choice-copy"><p class="choice-kicker">01 / Отдающая сторона</p><h3>Найти решение для питомца</h3><p>Новый дом или временный уход, если обстоятельства изменились.</p></div>'+
-        '<button class="choice-arrow" type="button" aria-label="Создать карточку питомца" data-action="new-pet">↗</button>'+
-      '</section>'+
-      '<section class="home-choice choice-light">'+
-        '<div class="choice-copy"><p class="choice-kicker">02 / Принимающая сторона</p><h3>Подарить питомцу дом</h3><p>Познакомиться с теми, кто ищет заботливого человека.</p></div>'+
-        '<button class="choice-arrow" type="button" aria-label="Открыть каталог" data-action="tab" data-tab="catalog">↗</button>'+
-      '</section>'+
+      '<button class="home-choice choice-pink" type="button" data-action="new-pet">'+
+        '<span class="choice-copy"><span class="choice-kicker">01 / Отдающая сторона</span><strong>Найти решение для питомца</strong><span class="choice-description">Новый дом или временный уход, если обстоятельства изменились.</span><span class="choice-link">Заполнить анкету <span aria-hidden="true">→</span></span></span>'+
+      '</button>'+
+      '<button class="home-choice choice-light" type="button" data-action="tab" data-tab="catalog">'+
+        '<span class="choice-copy"><span class="choice-kicker">02 / Принимающая сторона</span><strong>Подарить питомцу дом</strong><span class="choice-description">Познакомиться с теми, кто ищет заботливого человека.</span><span class="choice-link">Смотреть питомцев <span aria-hidden="true">→</span></span></span>'+
+      '</button>'+
       '<div class="home-section-heading"><p class="eyebrow">Просто и внимательно</p><h2 class="home-heading">Как это <em>работает</em></h2></div>'+
       '<section class="home-process"><div class="process-item"><span class="process-number">01</span><div><h3>Расскажите о питомце</h3><p>Создайте анкету и поделитесь важными деталями.</p></div></div>'+
       '<div class="process-item"><span class="process-number">02</span><div><h3>Пройдите модерацию</h3><p>Мы проверим карточку перед публикацией.</p></div></div>'+
@@ -125,27 +123,27 @@
       (available?'<section class="home-catalog-cta"><div><p class="eyebrow">Новые знакомства</p><h2>Сейчас ищут дом</h2><p>В каталоге уже есть питомцы, которые ждут заботы.</p></div>'+button("tab","Смотреть каталог","dark",'data-tab="catalog"')+'</section>':'')+
       '<section class="home-help"><div><p class="eyebrow">Нужна срочная помощь?</p><p>Если животное осталось без ухода, сначала обеспечьте ему безопасное место, воду и корм.</p></div>'+button("help","Что делать","secondary")+'</section>';
   }
-  function renderHelp(){app.innerHTML='<p class="eyebrow">Важно</p><h1 class="page-title">Если помощь нужна срочно</h1><section class="card"><div class="steps"><div class="step-line"><span class="step-num">1</span><div>Обеспечьте питомцу безопасное место, воду и корм. Если животное ранено — обратитесь к ветеринару.</div></div><div class="step-line"><span class="step-num">2</span><div>Уточните, кто является владельцем или законным представителем. Не передавайте чужое животное без подтверждения полномочий.</div></div><div class="step-line"><span class="step-num">3</span><div>Свяжитесь с родственниками владельца, местными волонтерами или профильными организациями. При необходимости запросите временную передержку.</div></div><div class="step-line"><span class="step-num">4</span><div>Подготовьте сведения о привычках, здоровье и уходе, а затем начните оформление заявки.</div></div></div></section>'+button("new-pet","Заполнить анкету")+'<p class="note">ЛапМост не является экстренной службой и не может гарантировать немедленную передержку.</p>';}
+  function renderHelp(){app.innerHTML=backLink("На главную")+'<p class="eyebrow">Важно</p><h1 class="page-title">Если помощь нужна срочно</h1><section class="card"><div class="steps"><div class="step-line"><span class="step-num">1</span><div>Обеспечьте питомцу безопасное место, воду и корм. Если животное ранено — обратитесь к ветеринару.</div></div><div class="step-line"><span class="step-num">2</span><div>Уточните, кто является владельцем или законным представителем. Не передавайте чужое животное без подтверждения полномочий.</div></div><div class="step-line"><span class="step-num">3</span><div>Свяжитесь с родственниками владельца, местными волонтерами или профильными организациями. При необходимости запросите временную передержку.</div></div><div class="step-line"><span class="step-num">4</span><div>Подготовьте сведения о привычках, здоровье и уходе, а затем начните оформление заявки.</div></div></div></section>'+button("new-pet","Заполнить анкету")+'<p class="note">ЛапМост не является экстренной службой и не может гарантировать немедленную передержку.</p>';}
   function renderCatalog(){
     let rows=db.catalog.filter(r=>r.status==="published");
     const q=ui.filter.toLowerCase().trim();if(q)rows=rows.filter(r=>[r.data.name,r.data.city,r.data.breed,r.data.character].join(" ").toLowerCase().includes(q));
     if(ui.species!=="Все")rows=rows.filter(r=>r.data.species===ui.species);
-    app.innerHTML='<p class="eyebrow">Принимающая сторона</p><h1 class="page-title">Найти питомца</h1>'+
+    app.innerHTML=backLink("На главную")+'<p class="eyebrow">Принимающая сторона</p><h1 class="page-title">Найти питомца</h1>'+
       '<label class="field"><span class="field-title">Поиск</span><input id="catalog-search" class="control" placeholder="Кличка, город, особенность" value="'+h(ui.filter)+'"></label>'+
       '<div class="filter-row"><button class="btn '+(ui.species==="Все"?"dark":"secondary")+'" data-action="species" data-value="Все">Все</button><select class="control" id="species-filter"><option value="Все">Все виды</option>'+["Кошка","Собака","Другое"].map(v=>'<option value="'+v+'" '+(ui.species===v?"selected":"")+'>'+v+'</option>').join("")+'</select></div>'+
       (rows.length?'<div class="list">'+rows.map(petCard).join("")+'</div>':empty("♡","Пока нет подходящих питомцев","Попробуйте изменить фильтры или заглянуть позже."));
   }
-  function renderFavorites(){const pets=db.catalog.filter(r=>db.favorites.includes(r.id));app.innerHTML='<p class="eyebrow">Сохраненное</p><h1 class="page-title">Избранное</h1>'+(pets.length?pets.map(petCard).join(""):empty("♡","Здесь пока пусто","Добавляйте питомцев в избранное, чтобы вернуться к ним позже."));}
+  function renderFavorites(){const pets=db.catalog.filter(r=>db.favorites.includes(r.id));app.innerHTML=backLink("На главную")+'<p class="eyebrow">Сохраненное</p><h1 class="page-title">Избранное</h1>'+(pets.length?pets.map(petCard).join(""):empty("♡","Здесь пока пусто","Добавляйте питомцев в избранное, чтобы вернуться к ним позже."));}
   function renderDetail(){
     const r=ui.detail;if(!r){ui.screen=null;render();return;}
     const favorite=db.favorites.includes(r.id);
     const ownPet=live && db.records.some(x=>x.kind==="pet"&&x.id===r.id&&x.viewer_role==="owner");
-    app.innerHTML='<p class="eyebrow">Знакомство с питомцем</p><h1 class="page-title">'+h(r.data.name||"Питомец")+'</h1><section class="card">'+imageHTML(r)+'<div class="tags"><span class="tag">'+h(r.data.species||"")+'</span><span class="tag">'+h(r.data.mode||"")+'</span></div>'+dataTable(r.data)+'</section>'+
+    app.innerHTML=backLink("К списку питомцев")+'<p class="eyebrow">Знакомство с питомцем</p><h1 class="page-title">'+h(r.data.name||"Питомец")+'</h1><section class="card">'+imageHTML(r)+'<div class="tags"><span class="tag">'+h(r.data.species||"")+'</span><span class="tag">'+h(r.data.mode||"")+'</span></div>'+dataTable(r.data)+'</section>'+
       '<div class="btn-row">'+(ownPet?'':button("apply","Хочу познакомиться","dark",'data-id="'+h(r.id)+'"'))+button("favorite",favorite?"Убрать из избранного":"В избранное","secondary",'data-id="'+h(r.id)+'"')+'</div>'+(ownPet?'<p class="note">Это ваша карточка питомца. Откликнуться на нее со своего аккаунта нельзя. Для проверки откликов откройте ЛапМост с другого Telegram-аккаунта.</p>':'<p class="note">До согласия обеих сторон контакты владельца скрыты. Знакомство не гарантирует передачу.</p>')+button("back","Назад","secondary");
   }
   function renderResponses(){
     const apps=db.records.filter(r=>r.kind==="application");
-    app.innerHTML='<p class="eyebrow">Заявки и знакомства</p><h1 class="page-title">Отклики</h1>'+
+    app.innerHTML=backLink("На главную")+'<p class="eyebrow">Заявки и знакомства</p><h1 class="page-title">Отклики</h1>'+
     (apps.length?apps.map(r=>'<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="section-title">'+h(r.data.name||"Кандидат")+'</h2>'+badge(r.status)+'</div>'+
     dataTable(r.data,true)+
     (r.status==="pending"&&r.viewer_role==="pet_owner"?'<div class="btn-row">'+button("change-status","Пригласить к знакомству","dark",'data-id="'+h(r.id)+'" data-status="meeting"')+button("change-status","Отклонить","secondary",'data-id="'+h(r.id)+'" data-status="rejected"')+'</div>':"")+
@@ -156,7 +154,7 @@
   function renderProfile(){
     const own=db.records.filter(r=>r.kind==="pet"&&(!live||r.viewer_role==="owner"));
     const pending=db.admin?db.records.filter(r=>r.kind==="pet"&&r.status==="pending"):[];
-    app.innerHTML='<p class="eyebrow">Личный кабинет</p><h1 class="page-title">Мои анкеты</h1>'+button("new-pet","Добавить питомца","dark")+
+    app.innerHTML=backLink("На главную")+'<p class="eyebrow">Личный кабинет</p><h1 class="page-title">Мои анкеты</h1>'+button("new-pet","Добавить питомца","dark")+
     '<div style="height:16px"></div>'+(own.length?own.map(r=>'<section class="card"><div style="display:flex;justify-content:space-between;gap:12px"><h2 class="section-title">'+h(r.data.name||"Анкета питомца")+'</h2>'+badge(r.status)+'</div><p class="muted">'+h([r.data.species,r.data.city].filter(Boolean).join(" · "))+'</p>'+
       (r.data.moderation_note?'<p class="error">Комментарий модератора: '+h(r.data.moderation_note)+'</p>':"")+
       (["draft","rejected"].includes(r.status)?button("edit","Продолжить заполнение","secondary",'data-id="'+h(r.id)+'"'):"")+
@@ -195,7 +193,7 @@
     const steps=ui.draft.kind==="pet"?petSteps:applicantSteps;
     if(ui.step>=steps.length){
       const privateD=ui.draft.data;
-      app.innerHTML='<p class="eyebrow">Проверьте перед отправкой</p><h1 class="page-title">Предпросмотр карточки</h1>'+
+      app.innerHTML=backLink("К предыдущему шагу")+'<p class="eyebrow">Проверьте перед отправкой</p><h1 class="page-title">Предпросмотр карточки</h1>'+
       '<section class="card"><p class="eyebrow">Так увидят вашу анкету</p>'+dataTable(privateD,ui.draft.kind!=="pet")+'</section>'+
       (ui.draft.kind==="pet"?'<section class="card pink"><h2 class="section-title">Приватность</h2><p>Причина обращения и контакт не отображаются в публичной карточке. Заявка сначала попадает на модерацию.</p></section>':"")+
       '<p class="note">Отправка анкеты не гарантирует автоматическую публикацию или передачу питомца.</p>'+
@@ -203,14 +201,14 @@
       return;
     }
     const s=steps[ui.step];
-    app.innerHTML='<p class="eyebrow">'+(ui.draft.kind==="pet"?"Карточка питомца":"Анкета кандидата")+'</p><h1 class="page-title">'+h(s.title)+'</h1><p class="muted">Шаг '+(ui.step+1)+' из '+steps.length+'</p><div class="progress"><i style="width:'+((ui.step+1)*100/steps.length)+'%"></i></div>'+
+    app.innerHTML=backLink(ui.step===0?"Выйти с сохранением":"К предыдущему шагу")+'<p class="eyebrow">'+(ui.draft.kind==="pet"?"Карточка питомца":"Анкета кандидата")+'</p><h1 class="page-title">'+h(s.title)+'</h1><p class="muted">Шаг '+(ui.step+1)+' из '+steps.length+'</p><div class="progress"><i style="width:'+((ui.step+1)*100/steps.length)+'%"></i></div>'+
       '<section class="card">'+s.fields.map(formField).join("")+'</section>'+
       '<div class="btn-row">'+(ui.step>0?button("prev","Назад","secondary"):"")+button("next",ui.step===steps.length-1?"Предпросмотр":"Продолжить","dark")+'</div>'+
       '<div style="height:9px"></div>'+button("save-exit","Сохранить черновик и выйти","secondary")+'<p class="tiny muted">Черновик сохраняется после изменения поля и перехода к следующему шагу.</p>';
   }
   function newDraft(kind,petId=""){
     ui.draft={id:uid(),kind,status:"draft",data:petId?{pet_id:petId}:{}};
-    ui.step=0;ui.screen="wizard";render();
+    ui.draftReturn={screen:ui.screen,tab:ui.tab};ui.step=0;ui.screen="wizard";render();
   }
   async function saveDraft(status="draft"){
     if(!ui.draft)return;
@@ -262,6 +260,20 @@
   async function toggleFav(id){
     await request("favorite",{pet_id:id});await reload();ui.detail=db.catalog.find(x=>x.id===id)||ui.detail;render();notice("Избранное обновлено.");
   }
+  async function navigateBack(){
+    if(ui.screen==="wizard" && ui.draft){
+      if(ui.step>0){await advance(-1);return;}
+      clearTimeout(ui.autosave);
+      await saveDraft();
+      const ret=ui.draftReturn||{screen:null,tab:"home"};
+      ui.draft=null;ui.screen=ret.screen;ui.tab=ret.tab;
+      ui.draftReturn=null;
+      await reload();render();window.scrollTo(0,0);
+      return;
+    }
+    if(ui.screen){ui.screen=null;render();window.scrollTo(0,0);return;}
+    if(ui.tab!=="home"){ui.tab="home";render();window.scrollTo(0,0);}
+  }
   async function handle(action,el){
     if(ui.busy)return;ui.busy=true;
     try{
@@ -270,10 +282,10 @@
       else if(action==="help"){ui.screen="help";render();}
       else if(action==="new-pet"){newDraft("pet");}
       else if(action==="pet-detail"){ui.detail=db.catalog.find(x=>x.id===el.dataset.id);ui.screen="detail";render();}
-      else if(action==="back"){ui.screen=null;render();}
+      else if(action==="back"||action==="back-nav"){await navigateBack();}
       else if(action==="apply"){if(live && db.records.some(r=>r.kind==="pet"&&r.id===el.dataset.id&&r.viewer_role==="owner")){notice("Нельзя откликнуться на собственную карточку. Для проверки используйте другой Telegram-аккаунт.");return;}if(db.records.some(r=>r.kind==="application"&&r.data.pet_id===el.dataset.id&&r.status!=="rejected")){notice("Вы уже отправили отклик на этого питомца");return;}newDraft("application",el.dataset.id);}
       else if(action==="favorite"){await toggleFav(el.dataset.id);}
-      else if(action==="edit"){const r=db.records.find(x=>x.id===el.dataset.id);if(r){ui.draft=clone(r);ui.draft.status="draft";ui.step=0;ui.screen="wizard";render();}}
+      else if(action==="edit"){const r=db.records.find(x=>x.id===el.dataset.id);if(r){ui.draft=clone(r);ui.draft.status="draft";ui.draftReturn={screen:null,tab:"profile"};ui.step=0;ui.screen="wizard";render();}}
       else if(action==="prev"){await advance(-1);}
       else if(action==="next"){await advance(1);}
       else if(action==="save-exit"){clearTimeout(ui.autosave);await saveDraft();ui.screen=null;ui.draft=null;ui.tab="profile";await reload();render();notice("Черновик сохранен.");}
