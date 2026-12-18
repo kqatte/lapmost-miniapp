@@ -263,3 +263,9 @@ body{overflow-x:hidden}
 @media(max-width:350px){.home-choice,.home-choice.choice-pink,.home-choice.choice-light{min-height:238px}}
 
 .home-choice,.home-choice.choice-pink,.home-choice.choice-light{align-items:stretch;justify-content:flex-start}
+
+/* Trust principles are captions, NOT additional CTA buttons. */
+.hero-trust{display:flex;justify-content:center;align-items:center;gap:12px 17px;flex-wrap:wrap;margin:23px auto 0;padding:0 6px;max-width:330px;color:rgba(244,239,228,.76);font:600 11px/1.5 Manrope,Arial,sans-serif}
+.hero-trust>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
+.hero-trust .trust-icon{display:inline-grid;place-items:center;flex:none;color:var(--pink);font:800 14px/1 Manrope,Arial,sans-serif}
+@media(max-width:355px){.hero-trust{gap:7px 12px;font-size:10px}}

@@ -118,7 +118,7 @@
           button("new-pet","Передать питомца","hero-primary")+
           button("tab","Найти питомца","hero-ghost",'data-tab="catalog"')+
         '</div>'+
-        '<div class="hero-facts"><span>Проверка анкет</span><span>Заботливое знакомство</span></div>'+
+        '<div class="hero-trust" aria-label="Принципы ЛапМоста"><span><span class="trust-icon" aria-hidden="true">✓</span>Проверка анкет</span><span><span class="trust-icon" aria-hidden="true">♥</span>Заботливое знакомство</span></div>'+
         '<img class="hero-cat-art" src="./assets/hero-cat.svg" alt="Черная кошка выглядывает из зеленого блока">'+
       '</section>'+
       '<div class="home-section-heading"><p class="eyebrow">Навстречу друг другу</p><h2 class="home-heading">С чего <span>начнем?</span></h2></div>'+
