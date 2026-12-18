@@ -261,3 +261,5 @@ body{overflow-x:hidden}
 .choice-copy{display:flex;flex:1;flex-direction:column;align-items:flex-start}
 .choice-link{margin-top:auto;padding-top:17px}
 @media(max-width:350px){.home-choice,.home-choice.choice-pink,.home-choice.choice-light{min-height:238px}}
+
+.home-choice,.home-choice.choice-pink,.home-choice.choice-light{align-items:stretch;justify-content:flex-start}
