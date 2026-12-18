@@ -285,7 +285,7 @@
   }
   function newDraft(kind,petId=""){
     ui.draft={id:uid(),kind,status:"draft",data:petId?{pet_id:petId}:{}};
-    ui.draftReturn={screen:ui.screen,tab:ui.tab};ui.step=0;ui.validationErrors={};ui.openSelect=null;ui.screen="wizard";render();
+    ui.draftReturn={screen:ui.screen,tab:ui.tab};ui.step=0;ui.validationErrors={};ui.openSelect=null;ui.screen="wizard";render();window.scrollTo(0,0);
   }
   let saveChain=Promise.resolve();
   function saveDraft(status="draft"){
@@ -382,9 +382,16 @@
         if(ui.screen==="wizard"&&ui.draft)saveDraft().catch(e=>notice("Черновик не сохранен: "+e.message));
         ui.screen=null;ui.draft=null;ui.openSelect=null;ui.tab=el.dataset.tab;
         render();window.scrollTo(0,0);
-      }else if(action==="home"){
-        ui.screen=null;ui.openSelect=null;ui.tab="home";render();window.scrollTo(0,0);
-      }else if(action==="help"){ui.screen="help";render();}
+      }else if(action==="home"||action==="help"){
+        if(ui.screen==="wizard"&&ui.draft){
+          clearTimeout(ui.autosave);
+          saveDraft().catch(e=>notice("Черновик не сохранен: "+e.message));
+          ui.draft=null;ui.draftReturn=null;ui.validationErrors={};
+        }
+        ui.screen=action==="help"?"help":null;ui.openSelect=null;
+        if(action==="home")ui.tab="home";
+        render();window.scrollTo(0,0);
+      }
       else if(action==="new-pet"){newDraft("pet");}
       else if(action==="pet-detail"){ui.detail=db.catalog.find(x=>x.id===el.dataset.id);ui.screen="detail";render();window.scrollTo(0,0);}
       else if(action==="back"||action==="back-nav"){await navigateBack();}
