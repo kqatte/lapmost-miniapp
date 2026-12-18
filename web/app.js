@@ -140,7 +140,7 @@
     const expanded=ui.openSelect===key;
     return '<div class="custom-select '+(expanded?'expanded':'')+'">'+
       '<button type="button" class="select-trigger" data-action="select-toggle" data-key="'+h(key)+'" aria-expanded="'+expanded+'"><span>'+h(selected||"Выберите")+'</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'+
-      (expanded?'<div class="select-options" role="group" aria-label="Варианты выбора">'+options.map(v=>'<button type="button" class="select-option '+(v===selected?'selected':'')+'" data-action="select-choice" data-key="'+h(key)+'" data-value="'+h(v)+'" aria-pressed="'+(v===selected)+'">'+h(v)+(v===selected?'<span>✓</span>':'')+'</button>').join("")+'</div>':'')+'</div>';
+      (expanded?'<div class="select-options" role="group" aria-label="Варианты выбора">'+options.map(v=>'<button type="button" class="select-option '+(v===selected?'selected':'')+'" data-action="select-choice" data-key="'+h(key)+'" data-value="'+h(v==="Выберите"?"":v)+'" aria-pressed="'+(v===selected)+'">'+h(v)+(v===selected?'<span>✓</span>':'')+'</button>').join("")+'</div>':'')+'</div>';
   }
   function renderCatalog(){
     let rows=db.catalog.filter(r=>r.status==="published");
@@ -213,16 +213,56 @@
     if(ui.draft.kind==="pet")return ["name","species","city","role","mode","authority","contact"];
     return ["name","city","housing","experience","contact","adult","pet_id"];
   }
+  function requiredField(key){
+    return required().includes(key)||(key==="duration"&&ui.draft?.kind==="pet"&&ui.draft.data.mode==="Временный уход");
+  }
+  function fieldIssue(key){
+    const value=ui.draft?.data[key];
+    if(!value||typeof value==="string"&&!value.trim())return requiredField(key)?"Обязательное поле":"";
+    if(typeof value==="string"){
+      if(value.trim().length>1500)return "Сократите ответ до 1500 символов";
+      if(["name","city"].includes(key)&&value.trim().length<2)return "Укажите хотя бы 2 символа";
+      if(key==="contact"&&value.trim().length<3)return "Укажите контакт для связи";
+      if(key==="age"&&value.trim().length>45)return "Укажите возраст коротко, например: 3 года";
+    }
+    return "";
+  }
+  function validateStep(){
+    const steps=ui.draft.kind==="pet"?petSteps:applicantSteps;
+    const activeFields=steps[ui.step]?.fields||[];
+    const errors={};
+    for(const [key] of activeFields){if(key==="duration"&&ui.draft.data.mode!=="Временный уход")continue;const issue=fieldIssue(key);if(issue)errors[key]=issue;}
+    ui.validationErrors=errors;
+    if(Object.keys(errors).length){
+      renderWizard();
+      const first=Object.keys(errors)[0];
+      const element=app.querySelector('[data-field="'+first+'"],[data-key="field-'+first+'"]');
+      element?.focus({preventScroll:true});element?.scrollIntoView({block:"center",behavior:"smooth"});
+      notice("Проверьте выделенные поля анкеты.");
+      return false;
+    }
+    return true;
+  }
   function formField([key,title,type,opts]){
+    if(key==="duration"&&ui.draft.data.mode!=="Временный уход")return "";
     const v=ui.draft.data[key]??"";
-    const hint=key==="role"?'Если вы нашли чужое животное, право передачи дополнительно проверяется.':key==="authority"?"Без согласия владельца или подтвержденных полномочий постоянная передача невозможна.":key==="photos"?"До 5 фотографий. Для пилота изображения автоматически уменьшаются.":key==="reason"?"Этот ответ не появится в публичной карточке.":"";
-    if(type==="check")return '<label class="field check-row"><input type="checkbox" data-field="'+key+'" '+(v?"checked":"")+'><span><b>'+h(title)+'</b>'+(hint?'<span class="field-hint">'+h(hint)+'</span>':"")+'</span></label>';
+    const hint=key==="role"?'Если вы нашли чужое животное, право передачи дополнительно проверяется.':key==="authority"?"Без согласия владельца или подтвержденных полномочий постоянная передача невозможна.":key==="photos"?"До 5 фотографий. Снимки автоматически уменьшаются.":key==="reason"?"Этот ответ не появится в публичной карточке.":"";
+    const error=ui.validationErrors[key]||"";
+    const titleHTML=h(title)+(requiredField(key)?'<span class="required-star" aria-label="обязательно"> *</span>':'');
+    if(type==="check")return '<label class="field check-row"><input type="checkbox" data-field="'+key+'" '+(v?"checked":"")+' '+(error?'aria-invalid="true"':'')+'><span><b>'+titleHTML+'</b>'+(hint?'<span class="field-hint">'+h(hint)+'</span>':"")+(error?'<span class="field-error">'+h(error)+'</span>':'')+'</span></label>';
     let control="";
-    if(type==="select")control='<select class="control" data-field="'+key+'"><option value="">Выберите</option>'+opts.map(x=>'<option value="'+h(x)+'" '+(x===v?"selected":"")+'>'+h(x)+'</option>').join("")+'</select>';
-    else if(type==="textarea")control='<textarea class="control" data-field="'+key+'" rows="3" placeholder="Расскажите своими словами">'+h(v)+'</textarea>';
-    else if(type==="photos")control='<input class="control" type="file" id="upload" accept="image/*" multiple><span class="field-hint">Добавлено: '+(Array.isArray(v)?v.length:0)+' из 5</span>'+ (Array.isArray(v)?'<div class="photo-strip">'+v.filter(photo).map(s=>'<img alt="Фото питомца" src="'+h(s)+'">').join("")+'</div>':"");
-    else control='<input class="control" data-field="'+key+'" value="'+h(v)+'" placeholder="'+(key==="contact"?"Telegram @username или телефон":"Введите ответ")+'">';
-    return '<label class="field"><span class="field-title">'+h(title)+'</span>'+(hint?'<span class="field-hint">'+h(hint)+'</span>':"")+control+'</label>';
+    if(type==="select"){
+      const options=["Выберите",...opts];
+      control=selectMenu("field-"+key,v||"Выберите",options);
+    }else if(type==="textarea"){
+      control='<textarea class="control '+(error?'invalid':'')+'" id="field-'+key+'" data-field="'+key+'" rows="3" maxlength="1500" placeholder="Расскажите своими словами" '+(error?'aria-invalid="true"':'')+'>'+h(v)+'</textarea>';
+    }else if(type==="photos"){
+      control='<input class="control" type="file" id="upload" accept="image/*" multiple><span class="field-hint">Добавлено: '+(Array.isArray(v)?v.length:0)+' из 5</span>'+ (Array.isArray(v)?'<div class="photo-strip">'+v.filter(photo).map(src=>'<img alt="Фото питомца" src="'+h(src)+'">').join("")+'</div>':"");
+    }else{
+      const placeholder=key==="contact"?"Telegram @username или телефон":key==="age"?"Например, 3 года":"Введите ответ";
+      control='<input class="control '+(error?'invalid':'')+'" id="field-'+key+'" data-field="'+key+'" value="'+h(v)+'" maxlength="'+(key==="age"?45:300)+'" placeholder="'+placeholder+'" '+(error?'aria-invalid="true"':'')+'>';
+    }
+    return '<div class="field"><label class="field-title" for="field-'+key+'">'+titleHTML+'</label>'+(hint?'<span class="field-hint">'+h(hint)+'</span>':"")+control+(error?'<span class="field-error">'+h(error)+'</span>':'')+'</div>';
   }
   function renderWizard(){
     const steps=ui.draft.kind==="pet"?petSteps:applicantSteps;
@@ -232,40 +272,58 @@
       '<section class="card"><p class="eyebrow">Так увидят вашу анкету</p>'+dataTable(privateD,ui.draft.kind!=="pet")+'</section>'+
       (ui.draft.kind==="pet"?'<section class="card pink"><h2 class="section-title">Приватность</h2><p>Причина обращения и контакт не отображаются в публичной карточке. Заявка сначала попадает на модерацию.</p></section>':"")+
       '<p class="note">Отправка анкеты не гарантирует автоматическую публикацию или передачу питомца.</p>'+
-      button("submit","Отправить на рассмотрение","dark")+'<div style="height:9px"></div>'+button("prev","Вернуться к редактированию","secondary");
+      '<div class="wizard-footer">'+button("submit","Отправить на рассмотрение","dark")+
+        '<button type="button" class="save-draft-link" data-action="prev">Вернуться к редактированию</button></div>';
       return;
     }
     const s=steps[ui.step];
     app.innerHTML=backLink(ui.step===0?"Выйти с сохранением":"К предыдущему шагу")+'<p class="eyebrow">'+(ui.draft.kind==="pet"?"Карточка питомца":"Анкета кандидата")+'</p><h1 class="page-title">'+h(s.title)+'</h1><p class="muted">Шаг '+(ui.step+1)+' из '+steps.length+'</p><div class="progress"><i style="width:'+((ui.step+1)*100/steps.length)+'%"></i></div>'+
       '<section class="card">'+s.fields.map(formField).join("")+'</section>'+
-      '<div class="btn-row">'+(ui.step>0?button("prev","Назад","secondary"):"")+button("next",ui.step===steps.length-1?"Предпросмотр":"Продолжить","dark")+'</div>'+
-      '<div style="height:9px"></div>'+button("save-exit","Сохранить черновик и выйти","secondary")+'<p class="tiny muted">Черновик сохраняется после изменения поля и перехода к следующему шагу.</p>';
+      '<div class="wizard-footer">'+button("next",ui.step===steps.length-1?"Проверить анкету":"Далее","dark")+
+        '<button type="button" class="save-draft-link" data-action="save-exit">Сохранить черновик и выйти</button></div>'+
+      '<p class="tiny muted wizard-note">Изменения автоматически сохраняются в черновике.</p>';
   }
   function newDraft(kind,petId=""){
     ui.draft={id:uid(),kind,status:"draft",data:petId?{pet_id:petId}:{}};
-    ui.draftReturn={screen:ui.screen,tab:ui.tab};ui.step=0;ui.screen="wizard";render();
+    ui.draftReturn={screen:ui.screen,tab:ui.tab};ui.step=0;ui.validationErrors={};ui.openSelect=null;ui.screen="wizard";render();
   }
-  async function saveDraft(status="draft"){
-    if(!ui.draft)return;
+  let saveChain=Promise.resolve();
+  function saveDraft(status="draft"){
+    if(!ui.draft)return Promise.resolve();
     const record=clone(ui.draft);record.status=status;
-    await request("save",{record});
-    ui.draft.status=status;
+    saveChain=saveChain.catch(()=>{}).then(()=>request("save",{record}));
+    return saveChain;
+  }
+  function scheduleSave(){
+    clearTimeout(ui.autosave);
+    ui.autosave=setTimeout(()=>saveDraft().catch(e=>notice("Не сохранено: "+e.message)),1800);
   }
   function changeField(target){
     const key=target.dataset.field;if(!key||!ui.draft)return;
-    ui.draft.data[key]=target.type==="checkbox"?target.checked:target.value;
-    clearTimeout(ui.autosave);
-    ui.autosave=setTimeout(()=>saveDraft().catch(e=>notice("Не сохранено: "+e.message)),900);
+    const value=target.type==="checkbox"?target.checked:target.value;
+    ui.draft.data[key]=value;
+    delete ui.validationErrors[key];
+    if(key==="mode"&&value!=="Временный уход")delete ui.draft.data.duration;
+    scheduleSave();
   }
   async function advance(dir){
+    if(dir>0&&ui.step<(ui.draft.kind==="pet"?petSteps:applicantSteps).length&&!validateStep())return;
     clearTimeout(ui.autosave);
-    if(dir>0 && ui.draft.kind==="pet" && ui.step===0 && !ui.draft.data.authority){notice("Необходимо подтвердить полномочия.");return;}
-    await saveDraft();ui.step=Math.max(0,ui.step+dir);render();window.scrollTo(0,0);
+    ui.step=Math.max(0,ui.step+dir);
+    ui.validationErrors={};ui.openSelect=null;
+    render();window.scrollTo(0,0);
+    saveDraft().catch(e=>notice("Не удалось сохранить черновик: "+e.message));
   }
   async function submit(){
     clearTimeout(ui.autosave);
-    const miss=required().filter(k=>!ui.draft.data[k]);if(miss.length){notice("Заполните обязательные поля: "+miss.map(human).join(", "));return;}
-    await saveDraft("pending");ui.draft=null;ui.screen=null;ui.tab="profile";await reload();render();notice("Анкета отправлена на рассмотрение.");
+    const steps=ui.draft.kind==="pet"?petSteps:applicantSteps;
+    for(let i=0;i<steps.length;i++){
+      const missing=steps[i].fields.some(([key])=>(key!=="duration"||ui.draft.data.mode==="Временный уход")&&fieldIssue(key));
+      if(missing){ui.step=i;validateStep();return;}
+    }
+    await saveDraft("pending");
+    ui.draft=null;ui.draftReturn=null;ui.screen=null;ui.tab="profile";ui.validationErrors={};
+    await reload();render();notice("Анкета отправлена на рассмотрение.");
   }
   async function compress(file){
     if(file.size>8*1024*1024)throw Error("Исходное фото больше 8 МБ");
@@ -293,48 +351,90 @@
     await request("status",{id,status,reason});await reload();render();notice("Статус обновлен.");
   }
   async function toggleFav(id){
-    await request("favorite",{pet_id:id});await reload();ui.detail=db.catalog.find(x=>x.id===id)||ui.detail;render();notice("Избранное обновлено.");
+    const old=[...db.favorites];
+    db.favorites=db.favorites.includes(id)?db.favorites.filter(x=>x!==id):[...db.favorites,id];
+    if(ui.screen==="detail")renderDetail();
+    else if(ui.tab==="favorites")renderFavorites();
+    else if(ui.tab==="catalog")renderCatalog();
+    try{await request("favorite",{pet_id:id});}
+    catch(e){db.favorites=old;render();notice("Не удалось обновить избранное: "+e.message);}
   }
   async function navigateBack(){
-    if(ui.screen==="wizard" && ui.draft){
+    if(ui.screen==="wizard"&&ui.draft){
       if(ui.step>0){await advance(-1);return;}
       clearTimeout(ui.autosave);
-      await saveDraft();
+      saveDraft().catch(e=>notice("Не удалось сохранить черновик: "+e.message));
       const ret=ui.draftReturn||{screen:null,tab:"home"};
-      ui.draft=null;ui.screen=ret.screen;ui.tab=ret.tab;
-      ui.draftReturn=null;
-      await reload();render();window.scrollTo(0,0);
-      return;
+      ui.draft=null;ui.screen=ret.screen;ui.tab=ret.tab;ui.draftReturn=null;ui.validationErrors={};ui.openSelect=null;
+      render();window.scrollTo(0,0);return;
     }
     if(ui.screen){ui.screen=null;render();window.scrollTo(0,0);return;}
     if(ui.tab!=="home"){ui.tab="home";render();window.scrollTo(0,0);}
   }
+  const networkActions=new Set(["submit","change-status","save-exit"]);
   async function handle(action,el){
-    if(ui.busy)return;ui.busy=true;
+    if(ui.busy)return;
+    const block=networkActions.has(action);
+    if(block)ui.busy=true;
     try{
-      if(action==="tab"){clearTimeout(ui.autosave);if(ui.screen==="wizard"&&ui.draft)await saveDraft();ui.screen=null;ui.draft=null;ui.tab=el.dataset.tab;await reload();render();}
-      else if(action==="home"){ui.screen=null;ui.tab="home";await reload();render();}
-      else if(action==="help"){ui.screen="help";render();}
+      if(action==="tab"){
+        clearTimeout(ui.autosave);
+        if(ui.screen==="wizard"&&ui.draft)saveDraft().catch(e=>notice("Черновик не сохранен: "+e.message));
+        ui.screen=null;ui.draft=null;ui.openSelect=null;ui.tab=el.dataset.tab;
+        render();window.scrollTo(0,0);
+      }else if(action==="home"){
+        ui.screen=null;ui.openSelect=null;ui.tab="home";render();window.scrollTo(0,0);
+      }else if(action==="help"){ui.screen="help";render();}
       else if(action==="new-pet"){newDraft("pet");}
-      else if(action==="pet-detail"){ui.detail=db.catalog.find(x=>x.id===el.dataset.id);ui.screen="detail";render();}
+      else if(action==="pet-detail"){ui.detail=db.catalog.find(x=>x.id===el.dataset.id);ui.screen="detail";render();window.scrollTo(0,0);}
       else if(action==="back"||action==="back-nav"){await navigateBack();}
-      else if(action==="apply"){if(live && db.records.some(r=>r.kind==="pet"&&r.id===el.dataset.id&&r.viewer_role==="owner")){notice("Нельзя откликнуться на собственную карточку. Для проверки используйте другой Telegram-аккаунт.");return;}if(db.records.some(r=>r.kind==="application"&&r.data.pet_id===el.dataset.id&&r.status!=="rejected")){notice("Вы уже отправили отклик на этого питомца");return;}newDraft("application",el.dataset.id);}
-      else if(action==="favorite"){await toggleFav(el.dataset.id);}
-      else if(action==="edit"){const r=db.records.find(x=>x.id===el.dataset.id);if(r){ui.draft=clone(r);ui.draft.status="draft";ui.draftReturn={screen:null,tab:"profile"};ui.step=0;ui.screen="wizard";render();}}
-      else if(action==="prev"){await advance(-1);}
+      else if(action==="apply"){
+        if(live&&db.records.some(r=>r.kind==="pet"&&r.id===el.dataset.id&&r.viewer_role==="owner")){notice("На свою карточку откликнуться нельзя.");return;}
+        if(db.records.some(r=>r.kind==="application"&&r.data.pet_id===el.dataset.id&&r.status!=="rejected")){notice("Вы уже отправили отклик");return;}
+        newDraft("application",el.dataset.id);
+      }else if(action==="favorite"){toggleFav(el.dataset.id);}
+      else if(action==="edit"){
+        const r=db.records.find(x=>x.id===el.dataset.id);
+        if(r){ui.draft=clone(r);ui.draft.status="draft";ui.draftReturn={screen:null,tab:"profile"};ui.validationErrors={};ui.openSelect=null;ui.step=0;ui.screen="wizard";render();}
+      }else if(action==="prev"){await advance(-1);}
       else if(action==="next"){await advance(1);}
-      else if(action==="save-exit"){clearTimeout(ui.autosave);await saveDraft();ui.screen=null;ui.draft=null;ui.tab="profile";await reload();render();notice("Черновик сохранен.");}
-      else if(action==="submit"){await submit();}
+      else if(action==="save-exit"){
+        clearTimeout(ui.autosave);await saveDraft();
+        ui.screen=null;ui.draft=null;ui.draftReturn=null;ui.tab="profile";await reload();render();notice("Черновик сохранен.");
+      }else if(action==="submit"){await submit();}
       else if(action==="change-status"){await changeStatus(el.dataset.id,el.dataset.status);}
-      else if(action==="species"){ui.species=el.dataset.value;renderCatalog();}
-      else if(action==="search-submit"){const input=document.querySelector("#catalog-search");ui.searchInput=input?input.value:ui.searchInput;ui.filter=ui.searchInput;renderCatalog();}
-      else if(action==="search-reset"){ui.filter="";ui.searchInput="";ui.species="Все";renderCatalog();}
-    }catch(e){notice(e.message||"Произошла ошибка.");}finally{ui.busy=false;}
+      else if(action==="search-submit"){
+        const input=document.querySelector("#catalog-search");ui.searchInput=input?input.value:ui.searchInput;
+        const city=document.querySelector("#filter-city");if(city)ui.city=city.value;
+        ui.filter=ui.searchInput;ui.openSelect=null;renderCatalog();
+      }else if(action==="search-reset"){
+        ui.filter="";ui.searchInput="";ui.species="Все";ui.mode="Все";ui.urgency="Все";ui.city="";ui.openSelect=null;renderCatalog();
+      }else if(action==="filters-toggle"){ui.filtersOpen=!ui.filtersOpen;ui.openSelect=null;renderCatalog();}
+      else if(action==="select-toggle"){
+        const key=el.dataset.key;ui.openSelect=ui.openSelect===key?null:key;
+        if(ui.screen==="wizard")renderWizard();else renderCatalog();
+      }else if(action==="select-choice"){
+        const key=el.dataset.key,value=el.dataset.value;
+        ui.openSelect=null;
+        if(key.startsWith("field-")&&ui.draft){
+          const field=key.slice(6);ui.draft.data[field]=value;
+          delete ui.validationErrors[field];
+          if(field==="mode"&&value!=="Временный уход")delete ui.draft.data.duration;
+          scheduleSave();renderWizard();
+        }else{
+          if(key==="filter-species")ui.species=value;
+          else if(key==="filter-mode")ui.mode=value;
+          else if(key==="filter-urgency")ui.urgency=value;
+          const city=document.querySelector("#filter-city");if(city)ui.city=city.value;
+          renderCatalog();
+        }
+      }
+    }catch(e){notice(e.message||"Произошла ошибка.");}finally{if(block)ui.busy=false;}
   }
   document.addEventListener("click",e=>{const el=e.target.closest("[data-action]");if(el)handle(el.dataset.action,el);});
-  document.addEventListener("input",e=>{if(e.target.dataset.field)changeField(e.target);if(e.target.id==="catalog-search"){ui.searchInput=e.target.value;}});
-  document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="catalog-search"){e.preventDefault();const btn=document.querySelector("[data-action=search-submit]");if(btn)handle("search-submit",btn);}});
-  document.addEventListener("change",e=>{if(e.target.dataset.field)changeField(e.target);if(e.target.id==="species-filter"){ui.species=e.target.value;renderCatalog();}if(e.target.id==="upload")upload(e.target).catch(e=>notice(e.message));});
+  document.addEventListener("input",e=>{if(e.target.dataset.field)changeField(e.target);if(e.target.id==="catalog-search"){ui.searchInput=e.target.value;}if(e.target.id==="filter-city"){ui.city=e.target.value;}});
+  document.addEventListener("keydown",e=>{if(e.key==="Enter"&&["catalog-search","filter-city"].includes(e.target.id)){e.preventDefault();const btn=document.querySelector("[data-action=search-submit]");if(btn)handle("search-submit",btn);}});
+  document.addEventListener("change",e=>{if(e.target.dataset.field)changeField(e.target);if(e.target.id==="upload")upload(e.target).catch(e=>notice(e.message));});
   window.addEventListener("unhandledrejection",e=>{notice("Ошибка соединения. Проверьте интернет и повторите действие.");console.error(e.reason);});
   reload().then(render).catch(e=>{app.innerHTML='<section class="card"><h2 class="section-title">Не удалось подключиться</h2><p>'+h(e.message)+'</p>'+button("home","Повторить попытку","secondary")+'</section>';setBanner();navRender();});
 })();
