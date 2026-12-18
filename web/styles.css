@@ -236,7 +236,7 @@ body{overflow-x:hidden}
 .select-trigger:focus-visible,.select-option:focus-visible{outline:2px solid var(--rose);outline-offset:-2px}
 /* Forms — calm field hierarchy, inline errors, coherent mobile footer */
 .wizard-active .bottom-nav{display:none!important}
-.wizard-active .shell{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.shell.wizard-active{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 .wizard-active .content{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
 .wizard-active .card{overflow:visible}
 .wizard-active .field{margin:0 0 21px}
@@ -255,3 +255,9 @@ body{overflow-x:hidden}
 .photo-strip img{border-radius:10px}
 @media(max-width:355px){.filter-panel{grid-template-columns:minmax(0,1fr)}.catalog-search{grid-template-columns:1fr}.search-submit{width:100%}.detail-media{height:220px}.detail-actions{padding:10px 14px 15px}.pet-media{height:185px}}
 @media(min-width:640px){.pet-media{height:265px}.detail-media{height:310px}.filter-panel{gap:17px}.home-choice,.home-choice.choice-pink,.home-choice.choice-light{padding:27px 28px}}
+
+/* Match the height and baseline of both primary choice tiles. */
+.home-choice,.home-choice.choice-pink,.home-choice.choice-light{display:flex;flex-direction:column;min-height:225px}
+.choice-copy{display:flex;flex:1;flex-direction:column;align-items:flex-start}
+.choice-link{margin-top:auto;padding-top:17px}
+@media(max-width:350px){.home-choice,.home-choice.choice-pink,.home-choice.choice-light{min-height:238px}}

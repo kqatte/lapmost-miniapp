@@ -136,10 +136,10 @@
       '<section class="home-help"><div><p class="eyebrow">Нужна срочная помощь?</p><p>Если животное осталось без ухода, сначала обеспечьте ему безопасное место, воду и корм.</p></div>'+button("help","Что делать","secondary")+'</section>';
   }
   function renderHelp(){app.innerHTML=backLink("На главную")+'<p class="eyebrow">Важно</p><h1 class="page-title">Если помощь нужна срочно</h1><section class="card"><div class="steps"><div class="step-line"><span class="step-num">1</span><div>Обеспечьте питомцу безопасное место, воду и корм. Если животное ранено — обратитесь к ветеринару.</div></div><div class="step-line"><span class="step-num">2</span><div>Уточните, кто является владельцем или законным представителем. Не передавайте чужое животное без подтверждения полномочий.</div></div><div class="step-line"><span class="step-num">3</span><div>Свяжитесь с родственниками владельца, местными волонтерами или профильными организациями. При необходимости запросите временную передержку.</div></div><div class="step-line"><span class="step-num">4</span><div>Подготовьте сведения о привычках, здоровье и уходе, а затем начните оформление заявки.</div></div></div></section>'+button("new-pet","Заполнить анкету")+'<p class="note">ЛапМост не является экстренной службой и не может гарантировать немедленную передержку.</p>';}
-  function selectMenu(key,selected,options){
+  function selectMenu(key,selected,options,label=""){
     const expanded=ui.openSelect===key;
     return '<div class="custom-select '+(expanded?'expanded':'')+'">'+
-      '<button type="button" class="select-trigger" data-action="select-toggle" data-key="'+h(key)+'" aria-expanded="'+expanded+'"><span>'+h(selected||"Выберите")+'</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'+
+      '<button type="button" class="select-trigger" data-action="select-toggle" data-key="'+h(key)+'" aria-label="'+h(label||"Выбор значения")+'" aria-expanded="'+expanded+'"><span>'+h(selected||"Выберите")+'</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'+
       (expanded?'<div class="select-options" role="group" aria-label="Варианты выбора">'+options.map(v=>'<button type="button" class="select-option '+(v===selected?'selected':'')+'" data-action="select-choice" data-key="'+h(key)+'" data-value="'+h(v==="Выберите"?"":v)+'" aria-pressed="'+(v===selected)+'">'+h(v)+(v===selected?'<span>✓</span>':'')+'</button>').join("")+'</div>':'')+'</div>';
   }
   function renderCatalog(){
@@ -154,9 +154,9 @@
     app.innerHTML=backLink("На главную")+'<p class="eyebrow">Принимающая сторона</p><h1 class="page-title">Найти питомца</h1>'+
       '<div class="catalog-search"><label class="field"><span class="field-title">Кличка, город или особенности</span><input id="catalog-search" class="control" type="search" enterkeyhint="search" autocomplete="off" placeholder="Например, спокойная кошка" value="'+h(ui.searchInput)+'"></label><button type="button" class="btn dark search-submit" data-action="search-submit">'+icon("search")+'<span>Найти</span></button></div>'+
       '<div class="catalog-filter-toolbar"><button class="filter-toggle" data-action="filters-toggle" aria-expanded="'+ui.filtersOpen+'">'+icon("sliders")+' Фильтры '+(active?'<span class="filter-count">'+active+'</span>':'')+'</button>'+ (q||active?'<button class="reset-link" data-action="search-reset">Сбросить все</button>':'')+'</div>'+
-      (ui.filtersOpen?'<section class="filter-panel"><div class="filter-field"><span class="field-title">Вид животного</span>'+selectMenu("filter-species",ui.species,["Все","Кошка","Собака","Другое"])+'</div>'+
-        '<div class="filter-field"><span class="field-title">Тип помощи</span>'+selectMenu("filter-mode",ui.mode,["Все","Постоянный дом","Временный уход"])+'</div>'+
-        '<div class="filter-field"><span class="field-title">Срочность</span>'+selectMenu("filter-urgency",ui.urgency,["Все","В ближайшие дни","В течение месяца","Без срочности"])+'</div>'+
+      (ui.filtersOpen?'<section class="filter-panel"><div class="filter-field"><span class="field-title">Вид животного</span>'+selectMenu("filter-species",ui.species,["Все","Кошка","Собака","Другое"],"Вид животного")+'</div>'+
+        '<div class="filter-field"><span class="field-title">Тип помощи</span>'+selectMenu("filter-mode",ui.mode,["Все","Постоянный дом","Временный уход"],"Тип помощи")+'</div>'+
+        '<div class="filter-field"><span class="field-title">Срочность</span>'+selectMenu("filter-urgency",ui.urgency,["Все","В ближайшие дни","В течение месяца","Без срочности"],"Срочность")+'</div>'+
         '<label class="filter-field"><span class="field-title">Город</span><input id="filter-city" class="control" placeholder="Введите город" value="'+h(ui.city)+'"></label></section>':'')+
       '<p class="search-count">Найдено питомцев: '+rows.length+'</p>'+
       (rows.length?'<div class="list">'+rows.map(petCard).join("")+'</div>':empty("♡","Питомцы не найдены","Измените запрос или сбросьте фильтры."));
@@ -253,7 +253,7 @@
     let control="";
     if(type==="select"){
       const options=["Выберите",...opts];
-      control=selectMenu("field-"+key,v||"Выберите",options);
+      control=selectMenu("field-"+key,v||"Выберите",options,title);
     }else if(type==="textarea"){
       control='<textarea class="control '+(error?'invalid':'')+'" id="field-'+key+'" data-field="'+key+'" rows="3" maxlength="1500" placeholder="Расскажите своими словами" '+(error?'aria-invalid="true"':'')+'>'+h(v)+'</textarea>';
     }else if(type==="photos"){
