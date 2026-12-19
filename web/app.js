@@ -355,6 +355,11 @@
     await request("status",{id,status,reason});await reload();render();notice("Статус обновлен.");
   }
   async function toggleFav(id){
+    if(!live){
+      await request("favorite",{pet_id:id});
+      if(ui.screen==="detail")renderDetail();else if(ui.tab==="favorites")renderFavorites();else renderCatalog();
+      return;
+    }
     const old=[...db.favorites];
     db.favorites=db.favorites.includes(id)?db.favorites.filter(x=>x!==id):[...db.favorites,id];
     if(ui.screen==="detail")renderDetail();
