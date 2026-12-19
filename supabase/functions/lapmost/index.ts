@@ -2,7 +2,7 @@
 // Never expose BOT_TOKEN or SUPABASE_SERVICE_ROLE_KEY to the browser or GitHub.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-type Body = { action: string; record?: RecordInput; id?: string; status?: string; reason?: string; pet_id?: string };
+type Body = { action: string; record?: RecordInput; id?: string; status?: string; reason?: string; pet_id?: string; event?: string };
 type RecordInput = { id: string; kind: "pet" | "application"; status: "draft" | "pending"; data: Record<string, unknown> };
 type DbRecord = { id: string; owner_id: string; kind: string; status: string; pet_id: string | null; payload: Record<string, unknown>; updated_at?: string };
 class HttpError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
@@ -91,6 +91,45 @@ async function getRecord(id: string): Promise<DbRecord | null> {
   const {data,error}=await supabase.from("records").select("*").eq("id",id).maybeSingle();
   checkDb(error); return (data as DbRecord|null);
 }
+
+const ANALYTICS_EVENTS = new Set(["app_open","catalog_view","pet_view","favorite_add","application_start"]);
+async function actionTrack(event: string) {
+  // This table contains only counters, never a Telegram ID, IP or profile details.
+  if(!ANALYTICS_EVENTS.has(event))throw new HttpError(400,"Неизвестный тип события");
+  const {error}=await supabase.rpc("lapmost_count_event",{p_event:event});
+  checkDb(error);
+  return {ok:true};
+}
+async function adminStats() {
+  // Called exclusively for a verified Telegram ID in ADMIN_IDS; no individual activity is returned.
+  const count = async (kind:string, status?:string, after?:string)=>{
+    let q=supabase.from("records").select("id",{head:true,count:"exact"}).eq("kind",kind);
+    if(status)q=q.eq("status",status);
+    if(after)q=q.gte("created_at",after);
+    const {count,error}=await q;checkDb(error);return count||0;
+  };
+  const last7 = new Date(Date.now()-6*86400000).toISOString().slice(0,10);
+  const last30 = new Date(Date.now()-29*86400000).toISOString().slice(0,10);
+  const [pets,applications,drafts,pending,published,closed,transferred,newPets7,newApps7,daysResult] = await Promise.all([
+    count("pet"),count("application"),count("pet","draft"),count("pet","pending"),
+    count("pet","published"),count("pet","closed"),count("application","transferred"),
+    count("pet",undefined,last7),count("application",undefined,last7),
+    supabase.from("analytics_daily").select("day,event,total").gte("day",last30).order("day",{ascending:true})
+  ]);
+  checkDb(daysResult.error);
+  const daily=daysResult.data||[];
+  const sum=(event:string,since:string)=>daily.filter((r:{event:string;day:string})=>r.event===event&&r.day>=since).reduce((a:number,r:{total:number})=>a+Number(r.total||0),0);
+  const series=Array.from({length:7},(_,i)=>{
+    const day=new Date(Date.now()-(6-i)*86400000).toISOString().slice(0,10);
+    return {day,opens:daily.filter((r:{day:string;event:string})=>r.day===day&&r.event==="app_open").reduce((a:number,r:{total:number})=>a+Number(r.total||0),0)};
+  });
+  return {pets,applications,drafts,pending,published,closed,transferred,newPets7,newApps7,
+    opens7:sum("app_open",last7),opens30:sum("app_open",last30),
+    catalog7:sum("catalog_view",last7),details7:sum("pet_view",last7),
+    favorite7:sum("favorite_add",last7),applyStarts7:sum("application_start",last7),
+    series,from:last30};
+}
+
 async function actionState(userId:string) {
   const {data:mine,error:errMine}=await supabase.from("records").select("*").eq("owner_id",userId).order("updated_at",{ascending:false}).limit(150);
   checkDb(errMine);
@@ -112,7 +151,7 @@ async function actionState(userId:string) {
   }
   const myIds=new Set(myRows.map(r=>r.id));
   const all=[...myRows.map(r=>owned(r,r.kind==="application"?"applicant":"owner")),...incoming.filter(r=>!myIds.has(r.id)).map(r=>owned(r,"pet_owner")),...moderation.filter(r=>!myIds.has(r.id)).map(r=>owned(r,"admin"))];
-  return {records:all,catalog:((published||[]) as DbRecord[]).map(sanitized),favorites:(favorites||[]).map(f=>f.pet_id),admin:ADMINS.has(userId)};
+  return {records:all,catalog:((published||[]) as DbRecord[]).map(sanitized),favorites:(favorites||[]).map(f=>f.pet_id),admin:ADMINS.has(userId),stats:ADMINS.has(userId)?await adminStats():null};
 }
 async function actionSave(userId:string,record:RecordInput){
   if(!record || !isUuid(record.id) || !["pet","application"].includes(record.kind) || !["draft","pending"].includes(record.status))throw new HttpError(400,"Некорректная анкета.");
@@ -185,6 +224,7 @@ Deno.serve(async req=>{
     let result:unknown;
     switch(body?.action){
       case "state":result=await actionState(userId);break;
+      case "track":result=await actionTrack(String(body.event||""));break;
       case "save":result=await actionSave(userId,body.record as RecordInput);break;
       case "favorite":result=await actionFavorite(userId,String(body.pet_id||""));break;
       case "status":result=await actionStatus(userId,String(body.id||""),String(body.status||""),String(body.reason||""));break;

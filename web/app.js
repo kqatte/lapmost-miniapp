@@ -8,13 +8,14 @@
   const banner = document.querySelector("#banner");
   const nav = document.querySelector("#bottom-nav");
   const toastNode = document.querySelector("#toast");
+  const consentNode = document.querySelector("#consent");
   const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const uid = () => (globalThis.crypto?.randomUUID?.() || "10000000-1000-4000-8000-".concat(Math.random().toString(16).slice(2,14).padEnd(12,"0")));
   const clone = (x) => typeof structuredClone === "function" ? structuredClone(x) : JSON.parse(JSON.stringify(x));
   const statusLabels = {draft:"Черновик",pending:"На модерации",published:"Опубликовано",rejected:"Нужны исправления",meeting:"Знакомство",owner_confirmed:"Ожидает подтверждения",transferred:"Передан в новый дом",closed:"Закрыто"};
   const demoPet = {id:"00000000-0000-4000-8000-000000000001",kind:"pet",owner_id:"other",status:"published",data:{name:"Марта",species:"Кошка",age:"3 года",city:"Москва",mode:"Постоянный дом",character:"Спокойная, любит подоконники, ладит со взрослыми.",cats:"Не знаю",dogs:"Нет",health:"Без известных хронических заболеваний",photos:[]}};
-  const db = {records:[],catalog:[demoPet],favorites:[],admin:false};
-  const ui = {tab:"home",screen:null,step:0,draft:null,detail:null,filter:"",searchInput:"",species:"Все",city:"",mode:"Все",urgency:"Все",filtersOpen:false,openSelect:null,validationErrors:{},busy:false,autosave:null,draftReturn:null};
+  const db = {records:[],catalog:[demoPet],favorites:[],admin:false,stats:null};
+  const ui = {tab:"home",screen:null,step:0,draft:null,detail:null,filter:"",searchInput:"",species:"Все",city:"",mode:"Все",urgency:"Все",filtersOpen:false,openSelect:null,validationErrors:{},busy:false,autosave:null,draftReturn:null,consentOpen:false};
   // Telegram JS SDK may throw on unsupported methods (especially outside Telegram).
   // Do not let optional Telegram theming prevent the whole app from starting.
   if (tg) {
@@ -24,6 +25,39 @@
     }
   }
 
+  const ANALYTICS_SETTING="lapmost_statistics_consent_v1";
+  function readAnalyticsChoice(){
+    try{const x=localStorage.getItem(ANALYTICS_SETTING);return x==="yes"||x==="no"?x:null;}catch{return null;}
+  }
+  let analyticsChoice=readAnalyticsChoice();
+  let openCounted=false;
+  function track(event){
+    if(!live||analyticsChoice!=="yes")return;
+    if(event==="app_open"){if(openCounted)return;openCounted=true;}
+    request("track",{event}).catch(()=>{});
+  }
+  function renderConsent(){
+    if(!consentNode)return;
+    const visible=ui.consentOpen||analyticsChoice===null;
+    consentNode.innerHTML=visible?
+      '<div class="consent-backdrop"></div><section class="consent-card" role="dialog" aria-modal="true" aria-labelledby="consent-title">'+
+        '<div class="consent-mark" aria-hidden="true">♡</div><h2 id="consent-title">Как ЛапМост использует данные</h2>'+
+        '<p><b>Статистика — только с вашего разрешения.</b> Мы считаем открытия мини-приложения и действия с его разделами. В таблицу статистики не записываем имена, Telegram ID, IP-адреса, контакты и тексты анкет.</p>'+
+        '<p>Для работы сервиса Telegram ID используется для входа, а данные, которые вы сами указываете в анкетах, сохраняются для обработки заявок. Эти данные <b>не входят в статистику</b>.</p>'+
+        '<p class="consent-small">Вы можете пользоваться ЛапМостом без аналитики и изменить выбор в профиле. Учет посещений начнется только после согласия.</p>'+
+        '<div class="consent-actions"><button type="button" class="btn dark" data-action="analytics-allow">Разрешить статистику</button>'+
+        '<button type="button" class="btn secondary" data-action="analytics-deny">Продолжить без статистики</button></div>'+
+        '<button type="button" class="consent-details" data-action="privacy-show">Подробнее об использовании данных</button>'+
+      '</section>':"";
+  }
+  function chooseAnalytics(allow){
+    analyticsChoice=allow?"yes":"no";
+    try{localStorage.setItem(ANALYTICS_SETTING,analyticsChoice);}catch{}
+    ui.consentOpen=false;
+    renderConsent();
+    if(allow)track("app_open");
+    notice(allow?"Статистика включена. Выбор можно изменить в профиле.":"Статистика отключена. Приложение доступно без нее.");
+  }
   function notice(msg){toastNode.textContent=msg;toastNode.classList.add("show");clearTimeout(notice.timer);notice.timer=setTimeout(()=>toastNode.classList.remove("show"),3500);}
   function setBanner(){banner.innerHTML=live?"":'<div class="notice"><b>Демонстрационная версия.</b> Данные не отправляются на сервер и исчезнут после обновления страницы. Не вводите настоящие контакты или личные сведения.</div>';}
   async function request(action, payload={}){
@@ -36,6 +70,7 @@
   }
   function demoRequest(action,p){
     if(action==="state") return clone(db);
+    if(action==="track")return {ok:true};
     if(action==="save"){
       const r=clone(p.record), pos=db.records.findIndex(x=>x.id===r.id);
       r.owner_id="demo";r.viewer_role=r.kind==="pet"?"owner":"applicant";
@@ -51,7 +86,7 @@
     if(action==="status"){const r=db.records.find(x=>x.id===p.id);if(!r)throw Error("Заявка не найдена");r.status=p.status;if(p.reason)r.data.moderation_note=p.reason;return {ok:true};}
     throw Error("Неизвестное действие");
   }
-  async function reload(){const x=await request("state");db.records=x.records||[];db.catalog=x.catalog||[];db.favorites=x.favorites||[];db.admin=Boolean(x.admin);}
+  async function reload(){const x=await request("state");db.records=x.records||[];db.catalog=x.catalog||[];db.favorites=x.favorites||[];db.admin=Boolean(x.admin);db.stats=x.stats||null;}
   function label(key){return statusLabels[key]||key;}
   function badge(status){return '<span class="pill '+(["pending","rejected"].includes(status)?"wait":"neutral")+'">'+h(label(status))+'</span>';}
   function button(action,labelText,cls="",attrs=""){return '<button type="button" class="btn '+cls+'" data-action="'+action+'" '+attrs+'>'+h(labelText)+'</button>';}
@@ -106,7 +141,7 @@
     const items=[["home","home","Главная"],["catalog","search","Поиск"],["favorites","heart","Избранное"],["responses","messages","Отклики"],["profile","user","Профиль"]];
     nav.innerHTML=items.map(([id,ico,title])=>'<button class="nav-btn '+(ui.tab===id?"active":"")+'" type="button" data-action="tab" data-tab="'+id+'" '+(ui.tab===id?'aria-current="page"':'')+' aria-label="'+title+'"><span class="nav-icon">'+icon(ico)+'</span><span>'+title+'</span></button>').join("");
   }
-  function render(){window.__lapmostReady = true;document.querySelector(".shell")?.classList.toggle("wizard-active",ui.screen==="wizard");setBanner();navRender();if(ui.screen==="wizard"){renderWizard();return;}if(ui.screen==="detail"){renderDetail();return;}if(ui.screen==="help"){renderHelp();return;}if(ui.tab==="home")renderHome();else if(ui.tab==="catalog")renderCatalog();else if(ui.tab==="favorites")renderFavorites();else if(ui.tab==="responses")renderResponses();else renderProfile();}
+  function render(){window.__lapmostReady = true;renderConsent();document.querySelector(".shell")?.classList.toggle("wizard-active",ui.screen==="wizard");setBanner();navRender();if(ui.screen==="wizard"){renderWizard();return;}if(ui.screen==="detail"){renderDetail();return;}if(ui.screen==="help"){renderHelp();return;}if(ui.screen==="privacy"){renderPrivacy();return;}if(ui.tab==="home")renderHome();else if(ui.tab==="catalog")renderCatalog();else if(ui.tab==="favorites")renderFavorites();else if(ui.tab==="responses")renderResponses();else renderProfile();}
   function renderHome(){
     const available=db.catalog.filter(r=>r.status==="published").length;
     app.innerHTML=
@@ -134,6 +169,46 @@
       '<div class="process-item"><span class="process-number">03</span><div><h3>Познакомьтесь</h3><p>Изучите отклики и выберите подходящее решение.</p></div></div></section>'+
       (available?'<section class="home-catalog-cta"><div><p class="eyebrow">Новые знакомства</p><h2>Сейчас ищут дом</h2><p>В каталоге уже есть питомцы, которые ждут заботы.</p></div>'+button("tab","Смотреть каталог","dark",'data-tab="catalog"')+'</section>':'')+
       '<section class="home-help"><div><p class="eyebrow">Нужна срочная помощь?</p><p>Если животное осталось без ухода, сначала обеспечьте ему безопасное место, воду и корм.</p></div>'+button("help","Что делать","secondary")+'</section>';
+  }
+  function renderPrivacy(){
+    app.innerHTML=backLink("Назад")+
+    '<p class="eyebrow">Информация о данных</p><h1 class="page-title">Приватность и статистика</h1>'+
+    '<section class="card privacy-content"><h2 class="section-title">Что обрабатывает ЛапМост?</h2>'+
+    '<p>Для авторизации приложение проверяет данные Telegram, включая идентификатор пользователя. Если вы заполняете анкету, мы сохраняем указанные вами сведения о животном, условиях передачи и контактах. Эти данные необходимы для работы заявок, модерации и знакомства.</p>'+
+    '<h2 class="section-title">Какая статистика собирается?</h2>'+
+    '<p>Только если вы разрешите, мы учитываем суммарное количество открытий мини-приложения, просмотров каталога и карточек, добавлений в избранное и начал отклика. В таблицу статистики записываются только дата, тип действия и количество, без Telegram ID, имени, IP и содержимого анкет.</p>'+
+    '<h2 class="section-title">Кто видит данные?</h2>'+
+    '<p>Статистику видит только администратор в виде общих чисел. Доступ к данным анкет ограничен функциями сервиса и ролями участников. Публичная карточка питомца не раскрывает контактные данные владельца.</p>'+
+    '<h2 class="section-title">Как отказаться?</h2>'+
+    '<p>Вы можете отказаться от необязательной статистики и продолжить пользоваться приложением. В профиле доступно изменение согласия.</p>'+
+    '<p class="privacy-note">Анонимные счетчики нельзя сопоставить с отдельным человеком. Сведения, введенные в анкетах, хранятся отдельно от счетчиков.</p></section>'+
+    button("analytics-settings","Настройки статистики","secondary");
+  }
+  function metric(n){return Number(n||0).toLocaleString("ru-RU");}
+  function renderAdminStats(){
+    if(!db.admin)return "";
+    const s=db.stats;
+    if(!s)return '<section class="card analytics-panel"><h2 class="section-title">Аналитика</h2><p class="muted">Статистика временно недоступна.</p></section>';
+    const tiles=[
+      ["Открытия · 7 дней",s.opens7],["Открытия · 30 дней",s.opens30],
+      ["Всего анкет питомцев",s.pets],["Анкеты на модерации",s.pending],
+      ["Опубликовано питомцев",s.published],["Черновики",s.drafts],
+      ["Отклики всего",s.applications],["Успешные передачи",s.transferred],
+      ["Начали отклик · 7 дней",s.applyStarts7],["Просмотры карточек · 7 дней",s.details7],
+      ["Открыли каталог · 7 дней",s.catalog7],["В избранное · 7 дней",s.favorite7]
+    ];
+    const series=Array.isArray(s.series)?s.series:[];
+    const max=Math.max(1,...series.map(p=>Number(p.opens||0)));
+    const chart=series.map(p=>{
+      const label=new Date(p.day+"T12:00:00Z").toLocaleDateString("ru-RU",{day:"numeric",month:"numeric",timeZone:"UTC"});
+      const height=Math.max(5,Math.round(Number(p.opens||0)/max*100));
+      return '<div class="analytics-day"><span class="analytics-bar" style="height:'+height+'%" title="'+h(label)+': '+metric(p.opens)+' открытий"></span><span class="analytics-day-label">'+h(label)+'</span></div>';
+    }).join("");
+    return '<section class="card analytics-panel"><div class="analytics-heading"><div><p class="eyebrow">Только администратору</p><h2 class="section-title">Аналитика ЛапМоста</h2></div>'+button("analytics-refresh","Обновить","secondary small")+'</div>'+
+      '<p class="analytics-explain">Суммарные действия, без персональных данных в аналитике. Открытия не равны числу уникальных людей.</p>'+
+      '<div class="analytics-grid">'+tiles.map(([name,value])=>'<div class="analytics-tile"><strong>'+metric(value)+'</strong><span>'+h(name)+'</span></div>').join("")+'</div>'+
+      '<h3 class="analytics-subtitle">Открытия за последние 7 дней</h3><div class="analytics-chart" role="img" aria-label="График открытий мини-приложения за семь дней">'+chart+'</div>'+
+      '<p class="analytics-footnote">Открытия и действия учитываются только у пользователей, разрешивших статистику. Данные об анкетах подсчитываются из базы за все время, включая ранее созданные анкеты. Новых анкет за 7 дней: '+metric(s.newPets7)+', новых откликов: '+metric(s.newApps7)+'.</p></section>';
   }
   function renderHelp(){app.innerHTML=backLink("На главную")+'<p class="eyebrow">Важно</p><h1 class="page-title">Если помощь нужна срочно</h1><section class="card"><div class="steps"><div class="step-line"><span class="step-num">1</span><div>Обеспечьте питомцу безопасное место, воду и корм. Если животное ранено — обратитесь к ветеринару.</div></div><div class="step-line"><span class="step-num">2</span><div>Уточните, кто является владельцем или законным представителем. Не передавайте чужое животное без подтверждения полномочий.</div></div><div class="step-line"><span class="step-num">3</span><div>Свяжитесь с родственниками владельца, местными волонтерами или профильными организациями. При необходимости запросите временную передержку.</div></div><div class="step-line"><span class="step-num">4</span><div>Подготовьте сведения о привычках, здоровье и уходе, а затем начните оформление заявки.</div></div></div></section>'+button("new-pet","Заполнить анкету")+'<p class="note">ЛапМост не является экстренной службой и не может гарантировать немедленную передержку.</p>';}
   function selectMenu(key,selected,options,label=""){
@@ -193,14 +268,17 @@
   function renderProfile(){
     const own=db.records.filter(r=>r.kind==="pet"&&(!live||r.viewer_role==="owner"));
     const pending=db.admin?db.records.filter(r=>r.kind==="pet"&&r.status==="pending"):[];
-    app.innerHTML='<p class="eyebrow">Личный кабинет</p><h1 class="page-title">Мои анкеты</h1>'+button("new-pet","Добавить питомца","dark")+
+    app.innerHTML='<p class="eyebrow">Личный кабинет</p><h1 class="page-title">Мои анкеты</h1>'+renderAdminStats()+button("new-pet","Добавить питомца","dark")+
     '<div style="height:16px"></div>'+(own.length?own.map(r=>'<section class="card"><div style="display:flex;justify-content:space-between;gap:12px"><h2 class="section-title">'+h(r.data.name||"Анкета питомца")+'</h2>'+badge(r.status)+'</div><p class="muted">'+h([r.data.species,r.data.city].filter(Boolean).join(" · "))+'</p>'+
       (r.data.moderation_note?'<p class="error">Комментарий модератора: '+h(r.data.moderation_note)+'</p>':"")+
       (["draft","rejected"].includes(r.status)?button("edit","Продолжить заполнение","secondary",'data-id="'+h(r.id)+'"'):"")+
       (r.status==="published"?button("change-status","Закрыть карточку","secondary",'data-id="'+h(r.id)+'" data-status="closed"'):"")+
       '</section>').join(""):empty("✧","Пока нет анкет","Начните с создания карточки питомца."))+
     (db.admin?'<p class="eyebrow">Модерация</p><h2 class="section-title">Ожидают проверки</h2>'+ (pending.length?pending.map(r=>'<section class="card"><b>'+h(r.data.name||"Питомец")+'</b>'+dataTable(r.data,true)+'<div class="btn-row">'+button("change-status","Опубликовать","dark",'data-id="'+h(r.id)+'" data-status="published"')+button("change-status","Отклонить","secondary",'data-id="'+h(r.id)+'" data-status="rejected"')+'</div></section>').join(""):'<p class="muted">Новых заявок нет.</p>'):"")+
-    '<p class="note">Статус изменяется после проверки заявки. Для внесения изменений используйте черновик или дождитесь комментария модератора.</p>';
+    '<p class="note">Статус изменяется после проверки заявки. Для внесения изменений используйте черновик или дождитесь комментария модератора.</p>'+
+    '<section class="profile-privacy"><p>Статистика использования: <b>'+(analyticsChoice==="yes"?"разрешена":analyticsChoice==="no"?"отключена":"не выбрана")+'</b></p>'+
+    button("analytics-settings","Настройки статистики","secondary")+
+    '<button type="button" class="privacy-link" data-action="privacy-show">Как используются мои данные</button></section>';
   }
   const petSteps=[
     {title:"Ситуация",fields:[["role","Кто заполняет анкету?","select",["Владелец","Родственник или близкий","Нашедший питомца"]],["mode","Какая помощь нужна?","select",["Постоянный дом","Временный уход"]],["duration","Если временно, на какой срок?","text"],["authority","Подтверждаю, что имею право организовать уход или передачу и предоставляю достоверные сведения","check"]]},
@@ -363,6 +441,7 @@
     await request("status",{id,status,reason});await reload();render();notice("Статус обновлен.");
   }
   async function toggleFav(id){
+    const wasSaved=db.favorites.includes(id);
     if(!live){
       await request("favorite",{pet_id:id});
       if(ui.screen==="detail")renderDetail();else if(ui.tab==="favorites")renderFavorites();else renderCatalog();
@@ -373,7 +452,7 @@
     if(ui.screen==="detail")renderDetail();
     else if(ui.tab==="favorites")renderFavorites();
     else if(ui.tab==="catalog")renderCatalog();
-    try{await request("favorite",{pet_id:id});}
+    try{await request("favorite",{pet_id:id});if(!wasSaved)track("favorite_add");}
     catch(e){db.favorites=old;render();notice("Не удалось обновить избранное: "+e.message);}
   }
   async function navigateBack(){
@@ -398,6 +477,7 @@
         clearTimeout(ui.autosave);
         if(ui.screen==="wizard"&&ui.draft)saveDraft().catch(e=>notice("Черновик не сохранен: "+e.message));
         ui.screen=null;ui.draft=null;ui.openSelect=null;ui.tab=el.dataset.tab;
+        if(ui.tab==="catalog")track("catalog_view");
         render();window.scrollTo(0,0);
       }else if(action==="home"||action==="help"){
         if(ui.screen==="wizard"&&ui.draft){
@@ -409,13 +489,18 @@
         if(action==="home")ui.tab="home";
         render();window.scrollTo(0,0);
       }
+      else if(action==="analytics-allow"){chooseAnalytics(true);}
+      else if(action==="analytics-deny"){chooseAnalytics(false);}
+      else if(action==="analytics-settings"){ui.consentOpen=true;renderConsent();}
+      else if(action==="privacy-show"){ui.screen="privacy";ui.consentOpen=false;renderConsent();render();window.scrollTo(0,0);}
+      else if(action==="analytics-refresh"){await reload();render();notice("Статистика обновлена.");}
       else if(action==="new-pet"){newDraft("pet");}
-      else if(action==="pet-detail"){ui.detail=db.catalog.find(x=>x.id===el.dataset.id);ui.screen="detail";render();window.scrollTo(0,0);}
+      else if(action==="pet-detail"){ui.detail=db.catalog.find(x=>x.id===el.dataset.id);ui.screen="detail";render();window.scrollTo(0,0);track("pet_view");}
       else if(action==="back"||action==="back-nav"){await navigateBack();}
       else if(action==="apply"){
         if(live&&db.records.some(r=>r.kind==="pet"&&r.id===el.dataset.id&&r.viewer_role==="owner")){notice("На свою карточку откликнуться нельзя.");return;}
         if(db.records.some(r=>r.kind==="application"&&r.data.pet_id===el.dataset.id&&r.status!=="rejected")){notice("Вы уже отправили отклик");return;}
-        newDraft("application",el.dataset.id);
+        newDraft("application",el.dataset.id);track("application_start");
       }else if(action==="favorite"){toggleFav(el.dataset.id);}
       else if(action==="edit"){
         const r=db.records.find(x=>x.id===el.dataset.id);
@@ -464,5 +549,5 @@
   });
   document.addEventListener("change",e=>{if(e.target.dataset.field)changeField(e.target);if(e.target.id==="upload")upload(e.target).catch(e=>notice(e.message));});
   window.addEventListener("unhandledrejection",e=>{notice("Ошибка соединения. Проверьте интернет и повторите действие.");console.error(e.reason);});
-  reload().then(render).catch(e=>{app.innerHTML='<section class="card"><h2 class="section-title">Не удалось подключиться</h2><p>'+h(e.message)+'</p>'+button("home","Повторить попытку","secondary")+'</section>';setBanner();navRender();});
+  reload().then(()=>{render();if(analyticsChoice==="yes")track("app_open");}).catch(e=>{app.innerHTML='<section class="card"><h2 class="section-title">Не удалось подключиться</h2><p>'+h(e.message)+'</p>'+button("home","Повторить попытку","secondary")+'</section>';setBanner();navRender();});
 })();
