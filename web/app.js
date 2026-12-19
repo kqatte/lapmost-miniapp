@@ -111,14 +111,14 @@
     const available=db.catalog.filter(r=>r.status==="published").length;
     app.innerHTML=
       '<section class="landing-hero">'+
-        '<p class="eyebrow hero-label">ЛапМост · из дома в дом</p>'+
+        '<p class="hero-overline">Из дома в дом</p>'+
         '<h1 class="hero-heading">Мост между питомцем <span>и новым домом</span></h1>'+
-        '<p class="hero-description">Помогаем найти новый дом или временную передержку — бережно, с проверкой каждой анкеты.</p>'+
+        '<p class="hero-description">Помогаем бережно найти новый дом или временный уход для питомца.</p>'+
         '<div class="hero-actions">'+
           button("new-pet","Передать питомца","hero-primary")+
           button("tab","Найти питомца","hero-ghost",'data-tab="catalog"')+
         '</div>'+
-        '<div class="hero-trust" aria-label="Принципы ЛапМоста"><span><span class="trust-icon" aria-hidden="true">✓</span>Проверка анкет</span><span><span class="trust-icon" aria-hidden="true">♥</span>Заботливое знакомство</span></div>'+
+
         '<img class="hero-cat-art" src="./assets/hero-cat.svg" alt="Черная кошка выглядывает из зеленого блока">'+
       '</section>'+
       '<div class="home-section-heading"><p class="eyebrow">Навстречу друг другу</p><h2 class="home-heading">С чего <span>начнем?</span></h2></div>'+
@@ -139,8 +139,12 @@
   function selectMenu(key,selected,options,label=""){
     const expanded=ui.openSelect===key;
     return '<div class="custom-select '+(expanded?'expanded':'')+'">'+
-      '<button type="button" class="select-trigger" data-action="select-toggle" data-key="'+h(key)+'" aria-label="'+h(label||"Выбор значения")+'" aria-expanded="'+expanded+'"><span>'+h(selected||"Выберите")+'</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'+
-      (expanded?'<div class="select-options" role="group" aria-label="Варианты выбора">'+options.map(v=>'<button type="button" class="select-option '+(v===selected?'selected':'')+'" data-action="select-choice" data-key="'+h(key)+'" data-value="'+h(v==="Выберите"?"":v)+'" aria-pressed="'+(v===selected)+'">'+h(v)+(v===selected?'<span>✓</span>':'')+'</button>').join("")+'</div>':'')+'</div>';
+      '<button type="button" class="select-trigger" data-action="select-toggle" data-key="'+h(key)+'" aria-label="'+h(label||"Выбор значения")+'" aria-haspopup="dialog" aria-expanded="'+expanded+'"><span>'+h(selected||"Выберите")+'</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'+
+      (expanded?'<div class="select-backdrop" data-action="select-close" aria-hidden="true"></div>'+
+        '<div class="select-sheet" role="dialog" aria-modal="true" aria-label="'+h(label||"Выберите значение")+'">'+
+          '<div class="select-sheet-heading"><strong>'+h(label||"Выберите значение")+'</strong><button type="button" class="select-close" data-action="select-close">Закрыть</button></div>'+
+          '<div class="select-options" role="group">'+options.map(v=>'<button type="button" class="select-option '+(v===selected||v==="Выберите"&&!selected?'selected':'')+'" data-action="select-choice" data-key="'+h(key)+'" data-value="'+h(v==="Выберите"?"":v)+'" aria-pressed="'+(v===selected)+'">'+h(v)+(v===selected?'<span>✓</span>':'')+'</button>').join("")+'</div>'+
+        '</div>':'')+'</div>';
   }
   function renderCatalog(){
     let rows=db.catalog.filter(r=>r.status==="published");
@@ -151,7 +155,7 @@
     if(ui.urgency!=="Все")rows=rows.filter(r=>r.data.urgency===ui.urgency);
     if(ui.city.trim())rows=rows.filter(r=>(r.data.city||"").toLowerCase().includes(ui.city.trim().toLowerCase()));
     const active=Number(ui.species!=="Все")+Number(ui.mode!=="Все")+Number(ui.urgency!=="Все")+Number(Boolean(ui.city.trim()));
-    app.innerHTML=backLink("На главную")+'<p class="eyebrow">Принимающая сторона</p><h1 class="page-title">Найти питомца</h1>'+
+    app.innerHTML='<p class="eyebrow">Принимающая сторона</p><h1 class="page-title">Найти питомца</h1>'+
       '<div class="catalog-search"><label class="field"><span class="field-title">Кличка, город или особенности</span><input id="catalog-search" class="control" type="search" enterkeyhint="search" autocomplete="off" placeholder="Например, спокойная кошка" value="'+h(ui.searchInput)+'"></label><button type="button" class="btn dark search-submit" data-action="search-submit">'+icon("search")+'<span>Найти</span></button></div>'+
       '<div class="catalog-filter-toolbar"><button class="filter-toggle" data-action="filters-toggle" aria-expanded="'+ui.filtersOpen+'">'+icon("sliders")+' Фильтры '+(active?'<span class="filter-count">'+active+'</span>':'')+'</button>'+ (q||active?'<button class="reset-link" data-action="search-reset">Сбросить все</button>':'')+'</div>'+
       (ui.filtersOpen?'<section class="filter-panel"><div class="filter-field"><span class="field-title">Вид животного</span>'+selectMenu("filter-species",ui.species,["Все","Кошка","Собака","Другое"],"Вид животного")+'</div>'+
@@ -161,7 +165,7 @@
       '<p class="search-count">Найдено питомцев: '+rows.length+'</p>'+
       (rows.length?'<div class="list">'+rows.map(petCard).join("")+'</div>':empty("♡","Питомцы не найдены","Измените запрос или сбросьте фильтры."));
   }
-  function renderFavorites(){const pets=db.catalog.filter(r=>db.favorites.includes(r.id));app.innerHTML=backLink("На главную")+'<p class="eyebrow">Сохраненное</p><h1 class="page-title">Избранное</h1>'+(pets.length?pets.map(petCard).join(""):empty("♡","Здесь пока пусто","Добавляйте питомцев в избранное, чтобы вернуться к ним позже."));}
+  function renderFavorites(){const pets=db.catalog.filter(r=>db.favorites.includes(r.id));app.innerHTML='<p class="eyebrow">Сохраненное</p><h1 class="page-title">Избранное</h1>'+(pets.length?pets.map(petCard).join(""):empty("♡","Здесь пока пусто","Добавляйте питомцев в избранное, чтобы вернуться к ним позже."));}
   function renderDetail(){
     const r=ui.detail;if(!r){ui.screen=null;render();return;}
     const ownPet=live && db.records.some(x=>x.kind==="pet"&&x.id===r.id&&x.viewer_role==="owner");
@@ -178,7 +182,7 @@
   }
   function renderResponses(){
     const apps=db.records.filter(r=>r.kind==="application");
-    app.innerHTML=backLink("На главную")+'<p class="eyebrow">Заявки и знакомства</p><h1 class="page-title">Отклики</h1>'+
+    app.innerHTML='<p class="eyebrow">Заявки и знакомства</p><h1 class="page-title">Отклики</h1>'+
     (apps.length?apps.map(r=>'<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="section-title">'+h(r.data.name||"Кандидат")+'</h2>'+badge(r.status)+'</div>'+
     dataTable(r.data,true)+
     (r.status==="pending"&&r.viewer_role==="pet_owner"?'<div class="btn-row">'+button("change-status","Пригласить к знакомству","dark",'data-id="'+h(r.id)+'" data-status="meeting"')+button("change-status","Отклонить","secondary",'data-id="'+h(r.id)+'" data-status="rejected"')+'</div>':"")+
@@ -189,7 +193,7 @@
   function renderProfile(){
     const own=db.records.filter(r=>r.kind==="pet"&&(!live||r.viewer_role==="owner"));
     const pending=db.admin?db.records.filter(r=>r.kind==="pet"&&r.status==="pending"):[];
-    app.innerHTML=backLink("На главную")+'<p class="eyebrow">Личный кабинет</p><h1 class="page-title">Мои анкеты</h1>'+button("new-pet","Добавить питомца","dark")+
+    app.innerHTML='<p class="eyebrow">Личный кабинет</p><h1 class="page-title">Мои анкеты</h1>'+button("new-pet","Добавить питомца","dark")+
     '<div style="height:16px"></div>'+(own.length?own.map(r=>'<section class="card"><div style="display:flex;justify-content:space-between;gap:12px"><h2 class="section-title">'+h(r.data.name||"Анкета питомца")+'</h2>'+badge(r.status)+'</div><p class="muted">'+h([r.data.species,r.data.city].filter(Boolean).join(" · "))+'</p>'+
       (r.data.moderation_note?'<p class="error">Комментарий модератора: '+h(r.data.moderation_note)+'</p>':"")+
       (["draft","rejected"].includes(r.status)?button("edit","Продолжить заполнение","secondary",'data-id="'+h(r.id)+'"'):"")+
@@ -417,6 +421,7 @@
       }else if(action==="search-reset"){
         ui.filter="";ui.searchInput="";ui.species="Все";ui.mode="Все";ui.urgency="Все";ui.city="";ui.openSelect=null;renderCatalog();
       }else if(action==="filters-toggle"){ui.filtersOpen=!ui.filtersOpen;ui.openSelect=null;renderCatalog();}
+      else if(action==="select-close"){ui.openSelect=null;if(ui.screen==="wizard")renderWizard();else renderCatalog();}
       else if(action==="select-toggle"){
         const key=el.dataset.key;ui.openSelect=ui.openSelect===key?null:key;
         if(ui.screen==="wizard")renderWizard();else renderCatalog();
@@ -440,7 +445,10 @@
   }
   document.addEventListener("click",e=>{const el=e.target.closest("[data-action]");if(el)handle(el.dataset.action,el);});
   document.addEventListener("input",e=>{if(e.target.dataset.field)changeField(e.target);if(e.target.id==="catalog-search"){ui.searchInput=e.target.value;}if(e.target.id==="filter-city"){ui.city=e.target.value;}});
-  document.addEventListener("keydown",e=>{if(e.key==="Enter"&&["catalog-search","filter-city"].includes(e.target.id)){e.preventDefault();const btn=document.querySelector("[data-action=search-submit]");if(btn)handle("search-submit",btn);}});
+  document.addEventListener("keydown",e=>{
+    if(e.key==="Escape"&&ui.openSelect){e.preventDefault();ui.openSelect=null;if(ui.screen==="wizard")renderWizard();else renderCatalog();return;}
+    if(e.key==="Enter"&&["catalog-search","filter-city"].includes(e.target.id)){e.preventDefault();const btn=document.querySelector("[data-action=search-submit]");if(btn)handle("search-submit",btn);}
+  });
   document.addEventListener("change",e=>{if(e.target.dataset.field)changeField(e.target);if(e.target.id==="upload")upload(e.target).catch(e=>notice(e.message));});
   window.addEventListener("unhandledrejection",e=>{notice("Ошибка соединения. Проверьте интернет и повторите действие.");console.error(e.reason);});
   reload().then(render).catch(e=>{app.innerHTML='<section class="card"><h2 class="section-title">Не удалось подключиться</h2><p>'+h(e.message)+'</p>'+button("home","Повторить попытку","secondary")+'</section>';setBanner();navRender();});
