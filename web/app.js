@@ -38,7 +38,7 @@
   }
   function renderConsent(){
     if(!consentNode)return;
-    const visible=ui.consentOpen||analyticsChoice===null;
+    const visible=ui.consentOpen||(analyticsChoice===null&&ui.screen!=="privacy");
     consentNode.innerHTML=visible?
       '<div class="consent-backdrop"></div><section class="consent-card" role="dialog" aria-modal="true" aria-labelledby="consent-title">'+
         '<div class="consent-mark" aria-hidden="true">♡</div><h2 id="consent-title">Как ЛапМост использует данные</h2>'+
