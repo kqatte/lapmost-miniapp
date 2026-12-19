@@ -229,7 +229,7 @@
       if(key==="contact"){
         const c=value.trim();
         if(/^@/.test(c)&&!/^@[a-zA-Z0-9_]{5,32}$/.test(c))return "Укажите корректный Telegram @username";
-        if(!c.includes("@")&&c.replace(/\\D/g,"").length<10)return "Укажите Telegram @username или номер телефона";
+        if(!c.includes("@")&&c.replace(/\D/g,"").length<10)return "Укажите Telegram @username или номер телефона";
       }
       if(key==="age"){
         const age=value.trim();
