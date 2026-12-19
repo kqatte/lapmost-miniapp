@@ -226,8 +226,16 @@
     if(typeof value==="string"){
       if(value.trim().length>1500)return "Сократите ответ до 1500 символов";
       if(["name","city"].includes(key)&&value.trim().length<2)return "Укажите хотя бы 2 символа";
-      if(key==="contact"&&value.trim().length<3)return "Укажите контакт для связи";
-      if(key==="age"&&value.trim().length>45)return "Укажите возраст коротко, например: 3 года";
+      if(key==="contact"){
+        const c=value.trim();
+        if(/^@/.test(c)&&!/^@[a-zA-Z0-9_]{5,32}$/.test(c))return "Укажите корректный Telegram @username";
+        if(!c.includes("@")&&c.replace(/\\D/g,"").length<10)return "Укажите Telegram @username или номер телефона";
+      }
+      if(key==="age"){
+        const age=value.trim();
+        if(age.length>45)return "Укажите возраст коротко, например: 3 года";
+        if(!/[0-9]/.test(age)&&!/^(?:до года|меньше года|год|полгода|около года|несколько месяцев|взрослый|взрослая|котенок|котёнок|щенок|новорожденный|не знаю|неизвестно)$/i.test(age))return "Укажите возраст цифрами, например: 3 года";
+      }
     }
     return "";
   }
